@@ -45,6 +45,25 @@ mkdir -p data sites
 chmod 700 data
 chmod 600 .env
 
+# Install a global "maysee" command so the user can type: maysee server.
+if [ -n "${PREFIX:-}" ] && [ -d "$PREFIX/bin" ] && [ -w "$PREFIX/bin" ]; then
+  COMMAND_DIR="$PREFIX/bin"
+elif [ -d /usr/local/bin ] && [ -w /usr/local/bin ]; then
+  COMMAND_DIR="/usr/local/bin"
+else
+  COMMAND_DIR="$HOME/.local/bin"
+  mkdir -p "$COMMAND_DIR"
+fi
+cat > "$COMMAND_DIR/maysee" <<EOF
+#!/usr/bin/env bash
+exec "$PWD/maysee" "\$@"
+EOF
+chmod 755 "$COMMAND_DIR/maysee"
+echo "[+] Perintah global terpasang: $COMMAND_DIR/maysee"
+if [ "$COMMAND_DIR" = "$HOME/.local/bin" ]; then
+  case ":$PATH:" in *":$COMMAND_DIR:"*) ;; *) echo "[!] Tambahkan ke PATH: export PATH=\"$COMMAND_DIR:\$PATH\"";; esac
+fi
+
 if command -v systemctl >/dev/null 2>&1 && [ "$(uname -s)" = "Linux" ] && command -v apt-get >/dev/null 2>&1; then
   SERVICE_USER="$(id -un)"
   SERVICE_DIR="$(pwd)"

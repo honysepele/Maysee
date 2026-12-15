@@ -24,6 +24,8 @@ try:
     ram=d.get("ram",{}); disk=d.get("disk",{}); net=d.get("net",{}); svc=d.get("services",{})
     def mb(n): return f"{int(n or 0):,} MB"
     print(" STATUS       : ONLINE")
+    print(" NETWORK NAME : "+str(d.get("name","Hybrid Yaksa Network")))
+    print(" SERVER USER  : "+str(d.get("user","devnsepele")))
     print(f" CPU          : {d.get('cpu_percent',0)}%  ({d.get('cpu_cores',1)} core)")
     print(f" RAM          : {mb(ram.get('used_mb'))} / {mb(ram.get('total_mb'))}  | tersedia {mb(ram.get('avail_mb'))}")
     print(f" STORAGE      : {mb(disk.get('used_mb'))} / {mb(disk.get('total_mb'))}  | {disk.get('percent',0)}%")
@@ -31,6 +33,7 @@ try:
     print(f" NETWORK      : {net.get('lan_ip','-')}:{net.get('port',9090)}")
     print(f" CLOUDFLARE   : {'ONLINE' if svc.get('cloudflared') else 'OFFLINE'}")
     print(f" PUBLIC URL   : {d.get('tunnel_url') or 'Belum tersedia'}")
+    print(" TUNNEL MODE  : Cloudflare HTTP/API (bukan VPN internet)")
     print(f" LOCAL URL    : {d.get('web_local','http://127.0.0.1:9090')}")
     up=int(d.get('uptime_s',0)); print(f" UPTIME       : {up//86400}h {(up%86400)//3600}m {(up%3600)//60}s")
 except Exception as e:

@@ -9,6 +9,10 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.net.URLEncoder
+import java.net.Proxy
+import java.net.InetSocketAddress
+import java.net.Authenticator
+import java.net.PasswordAuthentication
 import java.util.concurrent.TimeUnit
 
 /**
@@ -16,6 +20,12 @@ import java.util.concurrent.TimeUnit
  * yang diisi saat build dari GitHub Secrets atau local.properties.
  */
 data class ApiConnectionConfig(val base: String, val token: String, val header: String)
+data class Socks5Config(
+    val host: String = "",
+    val port: Int = 1080,
+    val username: String = "maysee",
+    val password: String = "",
+)
 
 object ApiClient {
     @Volatile private var apiBase: String = BuildConfig.API_BASE.ifBlank { "http://127.0.0.1:9090" }
@@ -30,6 +40,70 @@ object ApiClient {
     }
 
     fun currentConfig(): ApiConnectionConfig = ApiConnectionConfig(apiBase, apiToken, apiHeader)
+
+    fun currentSocks5Config(context: Context): Socks5Config {
+        val p = context.applicationContext.getSharedPreferences("maysee_connection", Context.MODE_PRIVATE)
+        return Socks5Config(
+            host = p.getString("socks_host", "").orEmpty(),
+            port = p.getInt("socks_port", 1080),
+            username = p.getString("socks_user", "maysee").orEmpty(),
+            password = p.getString("socks_password", "").orEmpty(),
+        )
+    }
+
+    fun saveSocks5Config(context: Context, config: Socks5Config) {
+        require(config.host.isNotBlank()) { "Alamat proxy server wajib diisi" }
+        require(config.port in 1..65535) { "Port proxy tidak valid" }
+        require(config.username.isNotBlank() && config.password.isNotBlank()) {
+            "Username dan password SOCKS5 wajib diisi"
+        }
+        context.applicationContext.getSharedPreferences("maysee_connection", Context.MODE_PRIVATE)
+            .edit()
+            .putString("socks_host", config.host.trim())
+            .putInt("socks_port", config.port)
+            .putString("socks_user", config.username.trim())
+            .putString("socks_password", config.password)
+            .apply()
+    }
+
+    /**
+     * Tes koneksi internet keluar melalui SOCKS5 Maysee.
+     * Hanya request milik aplikasi ini yang memakai proxy; bukan VPN seluruh perangkat.
+     */
+    suspend fun testSocks5(config: Socks5Config): String = withContext(Dispatchers.IO) {
+        require(config.host.isNotBlank()) { "Alamat proxy belum diisi" }
+        require(config.port in 1..65535) { "Port proxy tidak valid" }
+        val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(config.host.trim(), config.port))
+        synchronized(SOCKS_AUTH_LOCK) {
+            val previous = Authenticator.getDefault()
+            Authenticator.setDefault(object : Authenticator() {
+                override fun getPasswordAuthentication(): PasswordAuthentication? {
+                    return if (requestorType == RequestorType.PROXY &&
+                        requestingHost.equals(config.host.trim(), ignoreCase = true) &&
+                        requestingPort == config.port
+                    ) PasswordAuthentication(config.username, config.password.toCharArray()) else null
+                }
+            })
+            try {
+                val proxyClient = OkHttpClient.Builder()
+                    .proxy(proxy)
+                    .connectTimeout(12, TimeUnit.SECONDS)
+                    .readTimeout(12, TimeUnit.SECONDS)
+                    .build()
+                val req = Request.Builder().url("https://api.ipify.org").get().build()
+                proxyClient.newCall(req).execute().use { response ->
+                    if (!response.isSuccessful) error("Tes proxy gagal: HTTP ${response.code}")
+                    val ip = response.body?.string()?.trim().orEmpty()
+                    if (ip.isBlank()) error("Proxy tersambung tetapi IP keluar tidak terbaca")
+                    "Internet melalui Maysee aktif. IP keluar: $ip"
+                }
+            } finally {
+                Authenticator.setDefault(previous)
+            }
+        }
+    }
+
+    private val SOCKS_AUTH_LOCK = Any()
 
     fun saveConfig(context: Context, base: String, token: String, header: String = "X-Token") {
         val cleanBase = base.trim().trimEnd('/')

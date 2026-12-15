@@ -11,6 +11,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -106,6 +108,8 @@ internal fun HostingTab(vm: MayseeViewModel, h: HostingState) {
         }
     }
 
+    if (h.busy) HostingProgress()
+
     h.message?.let {
         GlassCard(Modifier.fillMaxWidth()) {
             Text(it, color = Color.White, fontSize = 14.sp)
@@ -135,11 +139,17 @@ internal fun HostingTab(vm: MayseeViewModel, h: HostingState) {
 @Composable
 private fun <T> FeatureBody(f: Feature<T>, content: @Composable (T) -> Unit) {
     when (f) {
-        Feature.Loading -> Text(
-            "Memuat...",
-            color = Color.White.copy(alpha = 0.8f),
-            modifier = Modifier.padding(top = 14.dp),
-        )
+        Feature.Loading -> Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CircularProgressIndicator(color = Mint, strokeWidth = 2.5.dp)
+            Column {
+                Text("Memuat hosting", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("Mengambil data domain dan website…", color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp)
+            }
+        }
         Feature.NotActive -> NotActiveNotice()
         is Feature.Error -> Text(
             f.message,
@@ -148,6 +158,28 @@ private fun <T> FeatureBody(f: Feature<T>, content: @Composable (T) -> Unit) {
             modifier = Modifier.padding(top = 14.dp),
         )
         is Feature.Ready -> content(f.data)
+    }
+}
+
+@Composable
+private fun HostingProgress() {
+    GlassCard(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CircularProgressIndicator(color = Mint, strokeWidth = 3.dp)
+            Column(Modifier.weight(1f)) {
+                Text("Menyiapkan hosting", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("Mengirim konfigurasi dan memperbarui status domain…", color = Color.White.copy(alpha = 0.68f), fontSize = 12.sp)
+            }
+        }
+        LinearProgressIndicator(
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+            color = Mint,
+            trackColor = Color.White.copy(alpha = 0.12f),
+        )
     }
 }
 
@@ -182,15 +214,39 @@ private fun DomainRow(d: DomainItem, onDelete: () -> Unit) {
             Text(d.domain, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text("→ ${d.target}", color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp)
             Row(
-                Modifier.padding(top = 4.dp),
+                Modifier.padding(top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Dot(d.status == "active")
                 Text(
-                    d.status + if (d.ssl) " · SSL" else "",
-                    color = Color.White.copy(alpha = 0.8f),
+                    when (d.status.lowercase()) {
+                        "active" -> "Hosting lokal aktif"
+                        "pending" -> "Menunggu konfigurasi target"
+                        "error", "failed" -> "Perlu pemeriksaan"
+                        else -> d.status
+                    },
+                    color = Color.White.copy(alpha = 0.9f),
                     fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+            Text(
+                if (d.target.startsWith("site:")) {
+                    "Website lokal terhubung • status sertifikat domain belum diverifikasi"
+                } else {
+                    "Target eksternal tersimpan • koneksi target belum diuji"
+                },
+                color = Color.White.copy(alpha = 0.58f),
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            if (d.ssl && !d.target.startsWith("site:")) {
+                Text(
+                    "Skema target: HTTPS (bukan status sertifikat domain)",
+                    color = Mint,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 3.dp),
                 )
             }
         }

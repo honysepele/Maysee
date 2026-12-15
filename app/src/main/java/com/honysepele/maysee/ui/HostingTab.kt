@@ -1,5 +1,7 @@
 package com.honysepele.maysee.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +18,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,12 +40,17 @@ import com.honysepele.maysee.SiteItem
 
 @Composable
 internal fun HostingTab(vm: MayseeViewModel, h: HostingState) {
+    val context = LocalContext.current
     var domain by rememberSaveable { mutableStateOf("") }
+    var siteName by rememberSaveable { mutableStateOf("website") }
     var target by rememberSaveable { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<String?>(null) }
+    val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) vm.uploadWebsite(context, uri, siteName)
+    }
 
     GlassCard(Modifier.fillMaxWidth()) {
-        SectionTitle("Domain custom", "Arahkan domain milik Anda ke server ini")
+        SectionTitle("Domain custom", "Upload website lebih dulu, lalu arahkan DNS domain ke alamat publik server dan hubungkan ke folder website.")
         FeatureBody(h.domains) { list ->
             if (list.isEmpty()) {
                 Text(
@@ -60,7 +68,7 @@ internal fun HostingTab(vm: MayseeViewModel, h: HostingState) {
         GlassCard(Modifier.fillMaxWidth()) {
             SectionTitle("Tambah domain")
             GlassField(domain, { domain = it }, "Domain (contoh: app.example.com)", KeyboardType.Uri)
-            GlassField(target, { target = it }, "Target (contoh: http://127.0.0.1:8080)", KeyboardType.Uri)
+            GlassField(target, { target = it }, "Folder website (contoh: site:website)", KeyboardType.Text)
             GlassTextButton(
                 label = if (h.busy) "Memproses..." else "Tambah domain",
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
@@ -74,7 +82,17 @@ internal fun HostingTab(vm: MayseeViewModel, h: HostingState) {
     }
 
     GlassCard(Modifier.fillMaxWidth()) {
-        SectionTitle("Hosting situs", "Situs yang berjalan di server")
+        SectionTitle("Upload website ZIP", "Pilih ZIP dari penyimpanan HP. ZIP harus berisi index.html; batas unggah 32 MB.")
+        GlassField(siteName, { siteName = it }, "Nama folder website", KeyboardType.Text)
+        GlassTextButton(
+            label = if (h.busy) "Mengunggah website..." else "Pilih ZIP & upload",
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+            enabled = !h.busy && siteName.matches(Regex("^[A-Za-z0-9_-]{1,48}$")),
+        ) { zipPicker.launch("application/zip") }
+    }
+
+    GlassCard(Modifier.fillMaxWidth()) {
+        SectionTitle("Hosting situs", "Situs statis yang sudah dipasang di server")
         FeatureBody(h.sites) { list ->
             if (list.isEmpty()) {
                 Text(

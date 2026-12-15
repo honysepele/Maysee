@@ -86,11 +86,12 @@ Website statis default dan API berbagi host/port. Fitur ini belum melakukan uplo
 ## Proxy internet dari HP server (tanpa root)
 
 Maysee menjalankan proxy SOCKS5 TCP berautentikasi pada port 1080 saat
-`maysee server` dimulai. HP klien harus berada pada Wi-Fi/hotspot/LAN yang
-sama dan mengatur proxy SOCKS5 manual ke IP LAN HP server, port 1080.
+`maysee server` dimulai. Untuk akses satu jaringan, gunakan IP LAN:1080.
+Untuk akses dari internet luar jaringan, siapkan Cloudflare Named Tunnel + Access
+seperti bagian berikut; jangan membuka port 1080 langsung ke internet.
 
 - Username default: `maysee`
-- Password: nilai `API_TOKEN` di `server/.env` (jangan bagikan).
+- Password: nilai `MAYSEE_PROXY_PASSWORD` di `server/.env` (ditampilkan pada dashboard lokal; jangan bagikan).
 - Hanya TCP CONNECT; UDP, DNS leak protection, dan seluruh trafik perangkat
   tidak otomatis dialihkan.
 - Ini **proxy aplikasi, bukan VPN penuh atau router gateway**. Aplikasi yang
@@ -155,7 +156,9 @@ internet awal yang diizinkan operator untuk mencapai Cloudflare.
 3. Lindungi hostname itu dengan aplikasi **Cloudflare Access** dan policy yang
    hanya mengizinkan identitas Anda. Jangan publikasikan TCP proxy tanpa Access.
 4. Simpan token tunnel di `server/.env` sebagai
-   `MAYSEE_CF_TUNNEL_TOKEN=TOKEN_NAMED_TUNNEL`. Jangan kirim atau commit token.
+   `MAYSEE_CF_TUNNEL_TOKEN=TOKEN_NAMED_TUNNEL` dan hostname yang dibuat di Cloudflare
+   sebagai `MAYSEE_PROXY_PUBLIC_HOSTNAME=proxy.domain-anda.com`. Opsional:
+   `MAYSEE_PROXY_PUBLIC_PORT=443`. Jangan kirim atau commit token.
 5. Jalankan ulang `./run-all.sh`. Jika token tersedia, server memakai named
    tunnel; tanpa token, Quick Tunnel lama tetap hanya untuk HTTP/API.
 
@@ -169,7 +172,8 @@ bash server/vpn/connect-cloudflare-proxy.sh proxy.domain-anda.com
 
 Selesaikan login Cloudflare Access jika diminta. Atur aplikasi yang mendukung
 SOCKS5 ke host `127.0.0.1`, port `1081`, username `maysee`, dan password
-sesuai `MAYSEE_PROXY_PASSWORD` atau `API_TOKEN` server. Port lokal dapat
+sesuai `MAYSEE_PROXY_PASSWORD` di server `.env`. Dashboard Maysee menampilkan
+hostname publik, username, password, dan perintah koneksi setelah dikonfigurasi. Port lokal dapat
 diubah dengan argumen kedua. Biarkan proses tunnel klien tetap berjalan.
 
 **Batasan penting:** mode ini meneruskan TCP aplikasi melalui SOCKS5, bukan semua
@@ -193,3 +197,13 @@ akses gratis hanya mungkin bila operator menyediakan koneksi zero-rated/whitelis
 ## Pemantauan dan notifikasi
 
 Aplikasi menjadwalkan pemeriksaan latar belakang setiap 15 menit. Notifikasi dikirim ketika server tidak terjangkau, layanan proxy/tunnel/hosting mati, CPU/RAM tinggi, atau disk hampir penuh; notifikasi pemulihan dikirim ketika kondisi kembali normal. Android 13+ meminta izin notifikasi. Android dapat menunda pemeriksaan saat mode hemat baterai aktif.
+
+
+## Tampilan dashboard dan log
+
+Perintah `maysee` menampilkan dashboard statis satu layar. Tidak ada lagi
+pemutaran ulang log startup atau tail log yang terus menambah baris ke bawah.
+Gunakan `maysee status` untuk dashboard, dan `maysee logs` untuk cuplikan
+beberapa baris log terbaru saja. Dashboard lokal menampilkan token API dan
+password SOCKS5 lengkap sesuai permintaan administrator; jangan bagikan
+screenshot atau output tersebut.

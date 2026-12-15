@@ -13,7 +13,7 @@ chmod +x *.sh
 maysee server
 ```
 
-`install.sh` memasang perintah global `maysee`. Setelah instalasi pertama, cukup ketik `maysee server`. Perintah ini menyalakan API dan website, mencoba menjalankan Cloudflare Quick Tunnel jika `cloudflared` sudah tersedia, menampilkan ringkasan status, lalu membuka log API dan tunnel secara live. Tekan Ctrl+C untuk keluar dari tampilan log; server tetap berjalan di latar belakang. API dan website statis default sama-sama diakses melalui URL tunnel tersebut.
+`install.sh` memasang perintah global `maysee`. Setelah instalasi pertama, cukup ketik `maysee`. Perintah ini otomatis menyiapkan dependensi yang hilang, membuat token acak jika belum ada, lalu menyalakan API, website, dan Cloudflare Tunnel jika paket tersedia. Perintah ini menyalakan API dan website, mencoba menjalankan Cloudflare Quick Tunnel jika `cloudflared` sudah tersedia, menampilkan ringkasan status, lalu membuka log API dan tunnel secara live. Tekan Ctrl+C untuk keluar dari tampilan log; server tetap berjalan di latar belakang. API dan website statis default sama-sama diakses melalui URL tunnel tersebut.
 
 Hentikan semua proses:
 
@@ -21,7 +21,7 @@ Hentikan semua proses:
 ./stop-all.sh
 ```
 
-Perintah singkat lainnya: `maysee status`, `maysee logs`, dan `maysee stop`.\n\nBuka panel ASCII interaktif:
+Perintah tambahan untuk pemeriksaan: `maysee status` dan `maysee logs`. Tidak perlu menjalankan perintah stop untuk pemakaian normal.\n\nBuka panel ASCII interaktif:
 
 ```bash
 ./panel.sh
@@ -93,7 +93,7 @@ Quick Tunnel membuat URL acak `https://....trycloudflare.com`; URL dapat berubah
 ## Hubungkan aplikasi Android
 
 1. Jalankan `maysee server` atau `./run-all.sh`.
-2. Untuk aplikasi di HP yang sama, tidak perlu mengubah apa pun: APK otomatis mencoba `http://127.0.0.1:9090`.
+2. Untuk aplikasi di HP yang sama, gunakan `http://127.0.0.1:9090`. Untuk HP lain, masukkan URL HTTPS tunnel satu kali di Setting; dashboard pemantauan hanya-baca tidak membutuhkan token.
 3. Untuk aplikasi di HP lain, buka Maysee > Setting dan isi API Base URL dengan IP LAN server atau URL HTTPS tunnel.
 4. Token tidak diperlukan untuk pemantauan dashboard yang hanya-baca. Token dari file `.env` dengan header `X-Token` tetap diperlukan untuk operasi pengelolaan yang dilindungi.
 

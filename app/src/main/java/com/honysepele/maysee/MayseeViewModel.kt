@@ -39,7 +39,9 @@ class MayseeViewModel : ViewModel() {
             val s = ApiClient.status()
             _state.update { it.copy(status = s, error = null, loading = false) }
         } catch (e: Exception) {
-            _state.update { it.copy(error = e.message ?: "Gagal terhubung", loading = false) }
+            // Sertakan diagnosa konfigurasi agar penyebab gagal terlihat di layar
+            val msg = "${e.message ?: "Gagal terhubung"}\n${ApiClient.diagnostics()}"
+            _state.update { it.copy(error = msg, loading = false) }
         }
     }
 

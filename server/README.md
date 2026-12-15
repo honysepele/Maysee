@@ -13,7 +13,7 @@ chmod +x *.sh
 ./run-all.sh
 ```
 
-`run-all.sh` menjalankan API pada port 9090, menunggu endpoint health siap, lalu menjalankan Cloudflare Quick Tunnel jika `cloudflared` sudah tersedia. URL HTTPS publik akan ditampilkan. API dan website statis default sama-sama diakses melalui URL tunnel tersebut.
+`install.sh` memasang perintah global `maysee`. Setelah instalasi pertama, cukup ketik `maysee server`. Perintah ini menyalakan API dan website, mencoba menjalankan Cloudflare Quick Tunnel jika `cloudflared` sudah tersedia, menampilkan ringkasan status, lalu membuka log API dan tunnel secara live. Tekan Ctrl+C untuk keluar dari tampilan log; server tetap berjalan di latar belakang. API dan website statis default sama-sama diakses melalui URL tunnel tersebut.
 
 Hentikan semua proses:
 
@@ -21,7 +21,7 @@ Hentikan semua proses:
 ./stop-all.sh
 ```
 
-Buka panel ASCII interaktif:
+Perintah singkat lainnya: `maysee status`, `maysee logs`, dan `maysee stop`.\n\nBuka panel ASCII interaktif:
 
 ```bash
 ./panel.sh

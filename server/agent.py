@@ -60,6 +60,29 @@ def protect_api():
         return jsonify(error="unauthorized", message="Token API tidak valid"), 401
 
 
+def detect_uplink():
+    """Best-effort default-route detection; does not change routing."""
+    try:
+        rows = Path('/proc/net/route').read_text().splitlines()[1:]
+        routes = []
+        for row in rows:
+            f = row.split()
+            if len(f) < 8 or f[1] != '00000000': continue
+            try: flags, metric = int(f[3], 16), int(f[6])
+            except ValueError: continue
+            if flags & 1: routes.append((metric, f[0]))
+        if not routes: return {'interface': None, 'type': 'unknown', 'available': False}
+        iface = sorted(routes)[0][1]
+        n = iface.lower()
+        if n.startswith(('wlan', 'wifi')): kind = 'wifi'
+        elif n.startswith(('rmnet', 'ccmni', 'pdp', 'wwan')): kind = 'cellular'
+        elif n.startswith(('eth', 'en')): kind = 'ethernet'
+        else: kind = 'other'
+        return {'interface': iface, 'type': kind, 'available': True}
+    except (OSError, IndexError):
+        return {'interface': None, 'type': 'unknown', 'available': False}
+
+
 def service_state(name):
     # Report process-level services only; never execute user-provided commands.
     if name == "agent":
@@ -152,6 +175,7 @@ def status():
         },
         "services": {"agent": True, "cloudflared": cloudflared_up},
         "net": {"lan_ip": ip, "port": PORT},
+        "uplink": detect_uplink(),
         "tunnel_url": tunnel_url,
         "tunnel_mode": "cloudflare_http",
         "internet_gateway": False,

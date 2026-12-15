@@ -33,7 +33,7 @@ try:
     print(f" NETWORK      : {net.get('lan_ip','-')}:{net.get('port',9090)}")
     kind={"wifi":"Wi-Fi","cellular":"Data seluler","ethernet":"Ethernet"}.get(uplink.get("type"),"Tidak terdeteksi")
     print(" INTERNET VIA : "+kind+" ("+str(uplink.get("interface") or "-")+")")
-     print(f" CLOUDFLARE   : {'ONLINE' if svc.get('cloudflared') else 'OFFLINE'}")
+    print(f" CLOUDFLARE   : {'ONLINE' if svc.get('cloudflared') else 'OFFLINE'}")
     print(f" PUBLIC URL   : {d.get('tunnel_url') or 'Belum tersedia'}")
     print(" TUNNEL MODE  : Cloudflare HTTP/API (bukan VPN internet)")
     print(f" LOCAL URL    : {d.get('web_local','http://127.0.0.1:9090')}")

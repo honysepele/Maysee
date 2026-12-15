@@ -10,6 +10,9 @@ import re
 import shutil
 import socket
 import time
+import zipfile
+import tempfile
+import io
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -28,7 +31,7 @@ WEB_ROOT = Path(os.getenv("MAYSEE_WEB_ROOT", str(ROOT / "sites"))).resolve()
 WEB_ROOT.mkdir(parents=True, exist_ok=True)
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
+app.config["MAX_CONTENT_LENGTH"] = int(os.getenv("MAYSEE_MAX_UPLOAD_MB", "32")) * 1024 * 1024
 
 
 def read_domains():
@@ -223,10 +226,15 @@ def domains():
         return jsonify(error="invalid_domain"), 400
     if any(c not in "abcdefghijklmnopqrstuvwxyz0123456789-." for c in domain):
         return jsonify(error="invalid_domain"), 400
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        return jsonify(error="invalid_target", message="Target harus URL http/https"), 400
+    site_target = target.startswith("site:")
+    if site_target:
+        slug = target[5:].strip()
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", slug) or not (WEB_ROOT / slug).is_dir():
+            return jsonify(error="invalid_target", message="Target site: harus menunjuk folder website yang sudah di-upload"), 400
+    elif parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return jsonify(error="invalid_target", message="Target harus site:nama-folder atau URL http/https"), 400
     items = [x for x in items if x.get("domain") != domain]
-    items.append({"domain": domain, "target": target, "status": "pending", "ssl": parsed.scheme == "https"})
+    items.append({"domain": domain, "target": target, "status": "active" if site_target else "pending", "ssl": parsed.scheme == "https"})
     write_domains(items)
     return jsonify(ok=True, domain=domain), 201
 

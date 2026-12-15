@@ -5,8 +5,8 @@ cd "$SERVER_DIR"
 mkdir -p data
 API_LOG="data/server.log"
 TUNNEL_LOG="data/cloudflared.log"
-PURPLE=$'\\033[38;5;141m'; CYAN=$'\\033[38;5;81m'; GREEN=$'\\033[38;5;82m'; YELLOW=$'\\033[38;5;220m'; RED=$'\\033[38;5;203m'; DIM=$'\\033[2m'; RESET=$'\\033[0m'
-line() { printf '%b\\n' "${DIM}────────────────────────────────────────────────────${RESET}"; }
+PURPLE=$'\033[38;5;141m'; CYAN=$'\033[38;5;81m'; GREEN=$'\033[38;5;82m'; YELLOW=$'\033[38;5;220m'; RED=$'\033[38;5;203m'; DIM=$'\033[2m'; RESET=$'\033[0m'
+line() { printf '%b\n' "${DIM}────────────────────────────────────────────────────${RESET}"; }
 # Jangan bersihkan layar atau scrollback Termux: riwayat perintah harus tetap terlihat.
 banner() {
   printf '%b' "$CYAN"
@@ -18,11 +18,13 @@ banner() {
 |_|  |_/_/   \_\ |_|   |____/|_____|_____/
              MAYSEE SERVER
 ART
-  printf '%b\\n' "$RESET"
+  printf '%b\n' "$RESET"
 }
 dashboard() {
-  python - <<'PY'
-import json, urllib.request
+  local PY="python"
+  [ -x .venv/bin/python ] && PY=".venv/bin/python"
+  "$PY" - <<'PY'
+import json, re, urllib.request
 from pathlib import Path
 env={}
 for raw in Path(".env").read_text(errors="ignore").splitlines() if Path(".env").exists() else []:
@@ -52,7 +54,8 @@ if d:
     print(" CPU / CORE   : "+str(d.get("cpu_percent",0))+"% / "+str(d.get("cpu_cores",1)))
     print(" RAM          : "+mb(ram.get("used_mb"))+" / "+mb(ram.get("total_mb")))
     print(" STORAGE      : "+mb(disk.get("used_mb"))+" / "+mb(disk.get("total_mb")))
-    print(" UPTIME       : "+str(int(d.get("uptime_s",0))//3600)+" jam")
+    up=int(float(d.get("uptime_s",0) or 0))
+    print(" UPTIME       : "+(str(up//3600)+" jam" if 0 < up < 315360000 else "tidak tersedia"))
 print("")
 print(" AKSES API PUBLIK (HTTP/HTTPS)")
 public=read("MAYSEE_PUBLIC_URL")
@@ -70,7 +73,6 @@ print(" USERNAME     : "+read("MAYSEE_PROXY_USER","maysee"))
 print(" PASSWORD     : "+value(read("MAYSEE_PROXY_PASSWORD")))
 print("")
 print(" SOCKS5 AKSES LUAR JARINGAN (CLOUDFLARE TCP)")
-proxy_port=read("MAYSEE_PROXY_PORT","1080")
 host=read("MAYSEE_PROXY_PUBLIC_HOSTNAME")
 # Auto-discover an existing Cloudflare ingress rule on this phone/server.
 # Only accept a hostname whose service points to this Maysee SOCKS5 listener.
@@ -85,17 +87,16 @@ if not host:
     for cfg in config_candidates:
         try: raw=cfg.read_text(errors="ignore")
         except OSError: continue
-        import re
         blocks=re.split(r"(?m)^\s*-\s*hostname\s*:", raw)
         for block in blocks[1:]:
             hostname=re.match(r"\s*([^\s#]+)", block)
             service=re.search(r"(?m)^\s*service\s*:\s*['\"]?tcp://(?:127\.0\.0\.1|localhost):"+re.escape(proxy_port)+r"['\"]?\s*(?:#.*)?$", block)
             if hostname and service:
-                host=hostname.group(1).strip("\'\\"")
+                host=hostname.group(1).strip("'\"")
                 discovered_from=str(cfg)
                 break
         if host: break
-named=bool(read("MAYSEE_CF_TUNNEL_TOKEN")) or Path.home().joinpath(".cloudflared").exists() and Path.home().joinpath(".cloudflared").is_dir()
+named=bool(read("MAYSEE_CF_TUNNEL_TOKEN")) or (Path.home().joinpath(".cloudflared").exists() and Path.home().joinpath(".cloudflared").is_dir())
 tunnel_alive=alive("data/cloudflared.pid")
 mode=Path("data/cloudflared.mode").read_text().strip() if Path("data/cloudflared.mode").exists() else "unknown"
 print(" HOSTNAME     : "+value(host)+(" (otomatis: "+discovered_from+")" if discovered_from else ""))
@@ -120,8 +121,7 @@ case "${1:-server}" in
  server|start)
    if [ ! -x .venv/bin/python ] || [ ! -f .env ]; then
      if ! bash ./install.sh > data/install.log 2>&1; then
-
-       printf '%b\\n' "${RED}INSTALASI GAGAL • detail: server/data/install.log${RESET}"
+       printf '%b\n' "${RED}INSTALASI GAGAL • detail: server/data/install.log${RESET}"
        tail -n 20 data/install.log
        exit 1
      fi
@@ -129,35 +129,32 @@ case "${1:-server}" in
    touch "$API_LOG" "$TUNNEL_LOG"
    : > data/startup.log
    if ! bash ./run-all.sh > data/startup.log 2>&1; then
-
-     printf '%b\\n' "${RED}GAGAL MENJALANKAN SERVER • detail: server/data/startup.log${RESET}"
+     printf '%b\n' "${RED}GAGAL MENJALANKAN SERVER • detail: server/data/startup.log${RESET}"
      tail -n 20 data/startup.log
      exit 1
    fi
-
    banner
    line
-   dashboard
+   dashboard || true
    ;;
  update) bash ./update.sh ;;
+ stop) bash ./stop-all.sh ;;
  status)
-
    banner
-   dashboard
+   dashboard || true
    ;;
  logs)
    touch "$API_LOG" "$TUNNEL_LOG" data/proxy.log
-
-   printf '%b\\n' "${CYAN}MAYSEE • LOG TERBARU${RESET}"
+   printf '%b\n' "${CYAN}MAYSEE • LOG TERBARU${RESET}"
    line
    for f in "$API_LOG" "$TUNNEL_LOG" data/proxy.log; do
      if [ -s "$f" ]; then
-       printf '%s\\n' "--- ${f} ---"
-       tail -n 8 "$f" | grep -vi '401 unauthorized\\|HTTP/1.1" 401' | tail -n 5 || true
+       printf '%s\n' "--- ${f} ---"
+       tail -n 8 "$f" | grep -vi '401 unauthorized\|HTTP/1.1" 401' | tail -n 5 || true
      fi
    done
    line
    ;;
- help|-h|--help) echo "Cukup ketik: maysee" ;;
- *) echo "Cukup ketik: maysee"; exit 2 ;;
+ help|-h|--help) echo "Pemakaian: maysee [start|status|logs|stop|update]" ;;
+ *) echo "Pemakaian: maysee [start|status|logs|stop|update]"; exit 2 ;;
 esac

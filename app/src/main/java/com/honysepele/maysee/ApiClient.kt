@@ -18,15 +18,15 @@ import java.util.concurrent.TimeUnit
 data class ApiConnectionConfig(val base: String, val token: String, val header: String)
 
 object ApiClient {
-    @Volatile private var apiBase: String = apiBase
-    @Volatile private var apiToken: String = apiToken
-    @Volatile private var apiHeader: String = apiHeader.ifBlank { "X-Token" }
+    @Volatile private var apiBase: String = BuildConfig.API_BASE
+    @Volatile private var apiToken: String = BuildConfig.API_TOKEN
+    @Volatile private var apiHeader: String = BuildConfig.API_HEADER.ifBlank { "X-Token" }
 
     fun initialize(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences("maysee_connection", Context.MODE_PRIVATE)
-        apiBase = prefs.getString("api_base", null) ?: apiBase
-        apiToken = prefs.getString("api_token", null) ?: apiToken
-        apiHeader = prefs.getString("api_header", null) ?: apiHeader.ifBlank { "X-Token" }
+        apiBase = prefs.getString("api_base", null) ?: BuildConfig.API_BASE
+        apiToken = prefs.getString("api_token", null) ?: BuildConfig.API_TOKEN
+        apiHeader = prefs.getString("api_header", null) ?: BuildConfig.API_HEADER.ifBlank { "X-Token" }
     }
 
     fun currentConfig(): ApiConnectionConfig = ApiConnectionConfig(apiBase, apiToken, apiHeader)

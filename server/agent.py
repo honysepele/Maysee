@@ -14,10 +14,6 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from flask import Flask, abort, jsonify, request, send_from_directory
-try:
-    import psutil
-except ImportError:
-    psutil = None
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.getenv("MAYSEE_DATA_DIR", str(ROOT / "data")))
@@ -70,17 +66,26 @@ def service_state(name):
 @app.get("/api/status")
 def status():
     disk = shutil.disk_usage(str(ROOT))
+    # Read Linux/Android memory counters directly; no psutil dependency.
     ram = {"total_mb": 0, "used_mb": 0, "free_mb": 0, "avail_mb": 0}
-    cpu = 0
-    if psutil:
-        mem = psutil.virtual_memory()
+    try:
+        meminfo = {}
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            key, value = line.split(":", 1)
+            meminfo[key] = int(value.strip().split()[0]) * 1024
+        total = meminfo.get("MemTotal", 0)
+        available = meminfo.get("MemAvailable", meminfo.get("MemFree", 0))
+        free = meminfo.get("MemFree", 0)
         ram = {
-            "total_mb": round(mem.total / 1048576),
-            "used_mb": round(mem.used / 1048576),
-            "free_mb": round(mem.free / 1048576),
-            "avail_mb": round(mem.available / 1048576),
+            "total_mb": round(total / 1048576),
+            "used_mb": round(max(0, total - available) / 1048576),
+            "free_mb": round(free / 1048576),
+            "avail_mb": round(available / 1048576),
         }
-        cpu = psutil.cpu_percent(interval=0.1)
+    except (OSError, ValueError, KeyError):
+        pass
+    # Do not sleep while sampling CPU on a low-resource phone.
+    cpu = 0
     disk = shutil.disk_usage(str(ROOT))
     disk_total = round(disk.total / 1048576)
     disk_used = round((disk.total - disk.free) / 1048576)
@@ -90,16 +95,12 @@ def status():
     except OSError:
         ip = "unknown"
     cloudflared_up = False
-    if psutil:
-        try:
-            for proc in psutil.process_iter(["name", "cmdline"]):
-                pname = (proc.info.get("name") or "").lower()
-                cmdline = " ".join(proc.info.get("cmdline") or []).lower()
-                if "cloudflared" in pname or "cloudflared tunnel" in cmdline:
-                    cloudflared_up = True
-                    break
-        except (psutil.Error, OSError):
-            pass
+    try:
+        tunnel_pid = int((DATA / "cloudflared.pid").read_text().strip())
+        os.kill(tunnel_pid, 0)
+        cloudflared_up = True
+    except (OSError, ValueError):
+        pass
     tunnel_url = os.getenv("MAYSEE_PUBLIC_URL", "").strip()
     tunnel_log = DATA / "cloudflared.log"
     if not tunnel_url and tunnel_log.exists():
@@ -224,4 +225,5 @@ if __name__ == "__main__":
     if not TOKEN:
         raise SystemExit("ERROR: API_TOKEN belum diatur. Salin .env.example menjadi .env dan isi token.")
     print(f"Maysee Server API listening on http://{HOST}:{PORT}")
-    app.run(host=HOST, port=PORT, threaded=True)
+    # Single-threaded mode keeps memory use predictable on low-RAM Android phones.
+    app.run(host=HOST, port=PORT, threaded=False, use_reloader=False)

@@ -184,7 +184,7 @@ def status():
             "free_mb": disk_free,
             "percent": round((disk_used / disk_total) * 100, 1) if disk_total else 0,
         },
-        "services": {"agent": True, "cloudflared": cloudflared_up, "proxy": proxy_up},
+        "services": {"agent": True, "cloudflared": cloudflared_up, "proxy": proxy_up, "hosting": WEB_ROOT.exists()},
         "net": {"lan_ip": ip, "port": PORT},
         "uplink": detect_uplink(),
         "tunnel_url": tunnel_url,
@@ -196,6 +196,12 @@ def status():
         "ssh": "enabled" if os.getenv("MAYSEE_SSH", "0") == "1" else "disabled",
         "web_local": f"http://127.0.0.1:{PORT}",
         "uptime_s": int(time.monotonic() - STARTED),
+        "alerts": (["DISK_HIGH"] if disk_total and (disk_used / disk_total) >= 0.90 else [])
+                  + (["RAM_LOW"] if ram["total_mb"] and ram["avail_mb"] / ram["total_mb"] <= 0.10 else [])
+                  + (["PROXY_DOWN"] if not proxy_up else [])
+                  + (["TUNNEL_DOWN"] if not cloudflared_up else []),
+        "hosting": {"sites": len([p for p in WEB_ROOT.iterdir() if p.is_dir()]),
+                    "web_root": str(WEB_ROOT)},
     })
 
 

@@ -60,6 +60,7 @@ import com.honysepele.maysee.ServerStatus
 import com.honysepele.maysee.UiState
 
 private const val TAB_HOSTING = 2
+private const val TAB_SETTINGS = 4
 
 @Composable
 fun MayseeScreen(vm: MayseeViewModel = viewModel()) {
@@ -113,6 +114,8 @@ fun MayseeScreen(vm: MayseeViewModel = viewModel()) {
                 val st = s.status
                 if (tab == TAB_HOSTING) {
                     HostingTab(vm, hosting)
+                } else if (tab == TAB_SETTINGS) {
+                    SettingsTab(vm)
                 } else if (st == null) {
                     GlassCard(Modifier.fillMaxWidth()) {
                         Text(
@@ -362,6 +365,7 @@ private fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
         "Tunnel" to Icons.Filled.Share,
         "Hosting" to Icons.Filled.Settings,
         "Server" to Icons.Filled.Info,
+        "Setting" to Icons.Filled.Settings,
     )
     val shape = RoundedCornerShape(32.dp)
     Row(

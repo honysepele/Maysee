@@ -245,15 +245,74 @@ def hosting():
     try:
         for entry in sorted(WEB_ROOT.iterdir()):
             if entry.is_dir():
-                sites.append({
-                    "name": entry.name,
-                    "domain": "",
-                    "root": str(entry),
-                    "running": True,
-                })
+                domains = [x.get("domain", "") for x in read_domains()
+                           if x.get("target") == "site:" + entry.name]
+                sites.append({"name": entry.name, "domain": ", ".join(domains),
+                              "root": str(entry), "running": (entry / "index.html").is_file()})
     except OSError:
         pass
-    return jsonify(sites=sites, web_root=str(WEB_ROOT))
+    return jsonify(sites=sites, web_root=str(WEB_ROOT),
+                   max_upload_mb=int(os.getenv("MAYSEE_MAX_UPLOAD_MB", "32")))
+
+
+@app.post("/api/hosting/upload")
+def hosting_upload():
+    if "file" not in request.files:
+        return jsonify(error="missing_file", message="Pilih file ZIP website"), 400
+    uploaded = request.files["file"]
+    if not (uploaded.filename or "").lower().endswith(".zip"):
+        return jsonify(error="invalid_file", message="Hanya file .zip yang diterima"), 400
+    slug = re.sub(r"[^a-zA-Z0-9_-]", "-", request.form.get("site_name", "website").strip())[:48].strip("-_") or "website"
+    archive_bytes = uploaded.read()
+    if not archive_bytes or len(archive_bytes) > app.config["MAX_CONTENT_LENGTH"]:
+        return jsonify(error="upload_too_large", message="ZIP kosong atau melebihi batas upload"), 413
+    destination = WEB_ROOT / slug
+    staging = Path(tempfile.mkdtemp(prefix=".maysee-upload-", dir=str(WEB_ROOT)))
+    try:
+        with zipfile.ZipFile(io.BytesIO(archive_bytes)) as zf:
+            members = zf.infolist()
+            if len(members) > 5000:
+                return jsonify(error="too_many_files", message="ZIP berisi terlalu banyak file"), 400
+            total_uncompressed = 0
+            for info in members:
+                member_path = Path(info.filename.replace("\\", "/"))
+                mode = (info.external_attr >> 16) & 0xFFFF
+                if member_path.is_absolute() or ".." in member_path.parts or (mode & 0o170000) == 0o120000:
+                    return jsonify(error="unsafe_archive", message="ZIP mengandung path atau symlink berbahaya"), 400
+                total_uncompressed += info.file_size
+                if total_uncompressed > 128 * 1024 * 1024:
+                    return jsonify(error="archive_too_large", message="Hasil ekstrak melebihi 128 MB"), 413
+            zf.extractall(staging)
+        children = list(staging.iterdir())
+        source = children[0] if len(children) == 1 and children[0].is_dir() else staging
+        if not (source / "index.html").is_file():
+            return jsonify(error="missing_index", message="index.html tidak ditemukan pada ZIP"), 400
+        backup = WEB_ROOT / ("." + slug + ".previous")
+        if backup.exists():
+            shutil.rmtree(backup)
+        if destination.exists():
+            destination.rename(backup)
+        try:
+            if source == staging:
+                staging.rename(destination)
+            else:
+                source.rename(destination)
+            if backup.exists():
+                shutil.rmtree(backup)
+        except Exception:
+            if backup.exists() and not destination.exists():
+                backup.rename(destination)
+            raise
+        return jsonify(ok=True, name=slug, root=str(destination),
+                       url_path="/sites/" + slug + "/",
+                       message="Website " + slug + " berhasil dipasang"), 201
+    except zipfile.BadZipFile:
+        return jsonify(error="invalid_zip", message="File ZIP rusak atau tidak valid"), 400
+    except OSError as exc:
+        return jsonify(error="extract_failed", message=str(exc)), 500
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
 
 
 @app.post("/api/command")

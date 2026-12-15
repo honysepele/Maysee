@@ -1,53 +1,105 @@
 # Maysee Server
 
-Server berjalan **terpisah dari aplikasi Android**. Folder ini dapat dipasang pada Termux (HP Android) atau VPS Ubuntu/Debian. Aplikasi Android di `app/` berfungsi sebagai panel pemantau/pengelola koneksi API; server tetap berjalan mandiri pada perangkat hosting.
+Maysee Server dipisahkan dari aplikasi Android. Satu server dapat dijalankan di Termux HP Android atau VPS Ubuntu/Debian. Aplikasi Android hanya mengatur URL/token dan memantau API; server tidak berjalan di dalam APK.
 
-## Fitur
+## Satu perintah untuk menjalankan semua
 
-- REST API terautentikasi pada port `9090` (header default `X-Token`).
-- Status CPU, RAM, disk, uptime, hostname, dan alamat LAN.
-- Penyimpanan konfigurasi domain pada `data/domains.json`.
-- Daftar folder website pada `sites/`.
-- Panel terminal ASCII: start/stop/restart, status, log, tunnel, dan update source.
-- VPS: layanan systemd otomatis aktif saat boot.
-- Tidak menyediakan eksekusi shell bebas melalui API.
+Setelah clone repo dan install pertama kali:
 
-> **Batas hosting saat ini:** endpoint domain menyimpan konfigurasi saja; belum mengubah DNS, membuat SSL, atau memasang reverse proxy. Endpoint hosting hanya mendeteksi folder situs. Untuk melayani website publik, pasang Caddy/Nginx dan konfigurasi domain/DNS secara terpisah. Repo ini tidak membeli VPS, domain, atau layanan hosting.
+```bash
+cd Maysee/server
+chmod +x *.sh
+./install.sh
+./run-all.sh
+```
 
-## 1. Termux (HP Android)
+`run-all.sh` menjalankan API pada port 9090, menunggu endpoint health siap, lalu menjalankan Cloudflare Quick Tunnel jika `cloudflared` sudah tersedia. URL HTTPS publik akan ditampilkan. API dan website statis default sama-sama diakses melalui URL tunnel tersebut.
 
-Jalankan perintah berikut di Termux:
+Hentikan semua proses:
+
+```bash
+./stop-all.sh
+```
+
+Buka panel ASCII interaktif:
+
+```bash
+./panel.sh
+```
+
+Pilih menu **10** untuk start semua dan **11** untuk stop semua.
+
+## Instalasi Termux (HP Android)
 
 ```bash
 pkg update -y
 pkg install -y git
 git clone https://github.com/honysepele/Maysee.git
 cd Maysee/server
-chmod +x install.sh start.sh panel.sh update.sh
+chmod +x *.sh
 ./install.sh
-./panel.sh
+./run-all.sh
 ```
 
-Di menu panel, pilih **1** untuk menjalankan API dan **6** untuk memulai Cloudflare Quick Tunnel (jika `cloudflared` sudah terpasang). URL tunnel ditampilkan pada log. Masukkan URL HTTPS `trycloudflare.com` ke pengaturan koneksi aplikasi Maysee.
+Agar berjalan stabil, jangan force-stop Termux, izinkan aktivitas latar belakang, nonaktifkan optimasi baterai untuk Termux, dan jaga HP tetap menyala serta tersambung internet. Android dapat menghentikan proses latar belakang; untuk uptime tinggi gunakan VPS.
 
-Agar server HP tetap berjalan, jangan paksa berhenti Termux, izinkan aktivitas latar belakang, nonaktifkan optimasi baterai Termux, dan jaga HP tetap menyala serta tersambung internet. HP bukan pengganti VPS dengan uptime tinggi.
-
-## 2. VPS Ubuntu/Debian
-
-Sewa VPS dari penyedia pilihan Anda, lalu SSH ke VPS dan jalankan:
+## Instalasi VPS Ubuntu/Debian
 
 ```bash
 sudo apt update
 sudo apt install -y git
 git clone https://github.com/honysepele/Maysee.git
 cd Maysee/server
-chmod +x install.sh update.sh
+chmod +x *.sh
 ./install.sh
 sudo systemctl start maysee
 sudo systemctl status maysee
 ```
 
-Layanan `maysee` diaktifkan otomatis saat boot. Perintah pengelolaan:
+Installer membuat layanan systemd dan mengaktifkan auto-start saat boot. Untuk menjalankan Quick Tunnel juga, pasang `cloudflared` sesuai dokumentasi resmi Cloudflare lalu jalankan `./run-all.sh`. Pada VPS produksi, lebih baik gunakan named Cloudflare Tunnel atau reverse proxy HTTPS yang dikelola sendiri.
+
+## Hosting website statis
+
+Website default disajikan pada port API yang sama, sehingga dapat diakses melalui root URL tunnel:
+
+- Folder website: `server/sites/default/`
+- Halaman utama: `server/sites/default/index.html`
+- Aset: simpan CSS/JS/gambar di folder yang sama atau subfoldernya.
+
+Contoh:
+
+```bash
+mkdir -p sites/default
+nano sites/default/index.html
+```
+
+Website statis default dan API berbagi host/port. Fitur ini belum melakukan upload file dari aplikasi, otomatis mengubah DNS domain, menerbitkan sertifikat domain custom, atau membuat virtual host untuk banyak domain. Data domain di API saat ini hanya berupa konfigurasi tersimpan, bukan aktivasi DNS/SSL otomatis.
+
+## Cloudflare Tunnel
+
+`run-all.sh` mendeteksi perintah `cloudflared`. Jika belum ada, instal dari panduan resmi:
+https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
+
+Quick Tunnel membuat URL acak `https://....trycloudflare.com`; URL dapat berubah setelah tunnel dimulai ulang. Tunnel diarahkan ke `http://127.0.0.1:9090`, tidak perlu membuka port API ke internet secara langsung.
+
+## Hubungkan aplikasi Android
+
+1. Jalankan `./run-all.sh`.
+2. Salin URL HTTPS yang ditampilkan.
+3. Buka Maysee > Setting.
+4. Isi API Base URL dengan URL tersebut.
+5. Isi token dari file `.env` dan header default `X-Token`.
+6. Simpan lalu refresh status.
+
+## Keamanan
+
+- Installer membuat token acak di `.env`. Jangan commit atau bagikan file ini.
+- API `/api/*` membutuhkan header token. Endpoint `/health` publik hanya untuk pemeriksaan hidup.
+- Jangan menanam token permanen di APK publik karena token di APK dapat diekstrak.
+- Ganti token jika pernah terekspos di screenshot/chat/log.
+- Jangan gunakan server Termux sebagai hosting produksi ber-uptime tinggi.
+
+## Pengelolaan VPS
 
 ```bash
 sudo systemctl start maysee
@@ -56,49 +108,7 @@ sudo systemctl restart maysee
 sudo journalctl -u maysee -f
 ```
 
-Jangan buka port 9090 ke publik tanpa HTTPS dan firewall yang sesuai. Untuk produksi, gunakan reverse proxy HTTPS (Caddy/Nginx) atau Cloudflare Tunnel.
-
-## 3. Update dari GitHub
-
-Dari folder `server/` jalankan:
-
-```bash
-./update.sh
-```
-
-Script mengambil perubahan terbaru dari branch saat ini dan memperbarui dependensi Python. Pada VPS, restart layanan setelah update:
-
-```bash
-sudo systemctl restart maysee
-```
-
-## 4. Cloudflare Quick Tunnel (opsional)
-
-Pasang `cloudflared` dari dokumentasi resmi Cloudflare, lalu pilih menu 6 pada `./panel.sh`. Tunnel diarahkan ke API lokal port 9090. Quick Tunnel memberikan URL acak dan URL dapat berubah setelah tunnel dimulai ulang.
-
-Jika perlu menjalankan manual:
-
-```bash
-cloudflared tunnel --url http://127.0.0.1:9090
-```
-
-Pastikan API berjalan terlebih dahulu. Jangan pernah memasukkan token ke URL publik.
-
-## 5. Konfigurasi dan keamanan
-
-Installer membuat `.env` dengan token acak panjang. Lihat/edit secara lokal:
-
-```bash
-nano .env
-```
-
-- Jangan commit `.env`, token, log, atau data runtime.
-- Jangan tanam token permanen di APK publik; token dalam APK dapat diekstrak.
-- Gunakan HTTPS untuk koneksi dari luar jaringan lokal.
-- CORS bukan autentikasi. API menggunakan header token untuk rute `/api/*`.
-- Ganti token jika pernah terlihat di screenshot, chat, atau log yang dibagikan.
-
-## 6. Tes
+## Tes lokal
 
 ```bash
 curl http://127.0.0.1:9090/health

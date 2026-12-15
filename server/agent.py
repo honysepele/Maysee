@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Maysee Server API. No arbitrary shell execution is exposed over HTTP."""
+from __future__ import annotations
+
+import hmac
+import json
+import os
+import platform
+import shutil
+import socket
+import time
+from pathlib import Path
+from urllib.parse import urlparse
+
+from flask import Flask, jsonify, request
+try:
+    import psutil
+except ImportError:
+    psutil = None
+
+ROOT = Path(__file__).resolve().parent
+DATA = Path(os.getenv("MAYSEE_DATA_DIR", str(ROOT / "data")))
+DATA.mkdir(parents=True, exist_ok=True)
+DOMAINS_FILE = DATA / "domains.json"
+STARTED = time.monotonic()
+HOST = os.getenv("MAYSEE_HOST", "0.0.0.0")
+PORT = int(os.getenv("MAYSEE_PORT", "9090"))
+TOKEN = os.getenv("API_TOKEN", "").strip()
+HEADER = os.getenv("API_HEADER", "X-Token").strip() or "X-Token"
+WEB_ROOT = Path(os.getenv("MAYSEE_WEB_ROOT", str(ROOT / "sites"))).resolve()
+WEB_ROOT.mkdir(parents=True, exist_ok=True)
+
+app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
+
+
+def read_domains():
+    try:
+        data = json.loads(DOMAINS_FILE.read_text("utf-8"))
+        return data if isinstance(data, list) else []
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def write_domains(items):
+    tmp = DOMAINS_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(items, indent=2), encoding="utf-8")
+    tmp.replace(DOMAINS_FILE)
+
+
+def authorized():
+    supplied = request.headers.get(HEADER, "")
+    return bool(TOKEN) and hmac.compare_digest(supplied, TOKEN)
+
+
+@app.before_request
+def protect_api():
+    if request.path.startswith("/api/") and not authorized():
+        return jsonify(error="unauthorized", message="Token API tidak valid"), 401
+
+
+def service_state(name):
+    # Report process-level services only; never execute user-provided commands.
+    if name == "agent":
+        return "UP"
+    return "UNKNOWN"
+
+
+@app.get("/api/status")
+def status():
+    disk = shutil.disk_usage(str(ROOT))
+    ram = {"used_mb": 0, "total_mb": 0, "percent": 0}
+    cpu = 0
+    if psutil:
+        mem = psutil.virtual_memory()
+        ram = {
+            "used_mb": round(mem.used / 1048576),
+            "total_mb": round(mem.total / 1048576),
+            "percent": mem.percent,
+        }
+        cpu = psutil.cpu_percent(interval=0.1)
+    try:
+        ip = socket.gethostbyname(socket.gethostname())
+    except OSError:
+        ip = "unknown"
+    return jsonify({
+        "name": "Maysee Server",
+        "hostname": socket.gethostname(),
+        "platform": platform.platform(),
+        "os": platform.system(),
+        "cpu_percent": cpu,
+        "ram": ram,
+        "disk": {
+            "used_gb": round((disk.total - disk.free) / 1073741824, 2),
+            "total_gb": round(disk.total / 1073741824, 2),
+            "free_gb": round(disk.free / 1073741824, 2),
+            "percent": round((disk.total - disk.free) / disk.total * 100, 1) if disk.total else 0,
+        },
+        "services": {"agent": service_state("agent")},
+        "net": {"ip": ip, "port": PORT},
+        "tunnel_url": os.getenv("MAYSEE_PUBLIC_URL", ""),
+        "ssh": {"enabled": os.getenv("MAYSEE_SSH", "0") == "1"},
+        "web_local": f"http://127.0.0.1:{PORT}",
+        "uptime_s": int(time.monotonic() - STARTED),
+    })
+
+
+@app.route("/api/domains", methods=["GET", "POST", "DELETE"])
+def domains():
+    items = read_domains()
+    if request.method == "GET":
+        return jsonify(domains=items)
+    if request.method == "DELETE":
+        domain = request.args.get("domain", "").strip().lower()
+        updated = [x for x in items if x.get("domain") != domain]
+        if len(updated) == len(items):
+            return jsonify(error="not_found"), 404
+        write_domains(updated)
+        return jsonify(ok=True, domains=updated)
+    body = request.get_json(silent=True) or {}
+    domain = str(body.get("domain", "")).strip().lower()
+    target = str(body.get("target", "")).strip()
+    parsed = urlparse(target)
+    if not domain or len(domain) > 253 or any(not p or len(p) > 63 for p in domain.split(".")):
+        return jsonify(error="invalid_domain"), 400
+    if any(c not in "abcdefghijklmnopqrstuvwxyz0123456789-." for c in domain):
+        return jsonify(error="invalid_domain"), 400
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return jsonify(error="invalid_target", message="Target harus URL http/https"), 400
+    items = [x for x in items if x.get("domain") != domain]
+    items.append({"domain": domain, "target": target, "status": "pending", "ssl": parsed.scheme == "https"})
+    write_domains(items)
+    return jsonify(ok=True, domain=domain), 201
+
+
+@app.get("/api/hosting")
+def hosting():
+    sites = []
+    try:
+        for entry in sorted(WEB_ROOT.iterdir()):
+            if entry.is_dir():
+                sites.append({
+                    "name": entry.name,
+                    "domain": "",
+                    "root": str(entry),
+                    "running": True,
+                })
+    except OSError:
+        pass
+    return jsonify(sites=sites, web_root=str(WEB_ROOT))
+
+
+@app.post("/api/command")
+def command():
+    body = request.get_json(silent=True) or {}
+    cmd = str(body.get("command", "")).strip().lower()
+    if cmd in ("status", "refresh"):
+        return jsonify(ok=True, message="Status diperbarui")
+    return jsonify(
+        error="unsupported_command",
+        message="Perintah shell jarak jauh dinonaktifkan demi keamanan. Kelola proses dari terminal server."
+    ), 501
+
+
+@app.get("/health")
+def health():
+    return jsonify(ok=True, service="maysee-server")
+
+
+if __name__ == "__main__":
+    if not TOKEN:
+        raise SystemExit("ERROR: API_TOKEN belum diatur. Salin .env.example menjadi .env dan isi token.")
+    print(f"Maysee Server API listening on http://{HOST}:{PORT}")
+    app.run(host=HOST, port=PORT, threaded=True)

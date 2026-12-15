@@ -23,9 +23,9 @@ pkg update -y
 pkg install -y git
 git clone https://github.com/honysepele/Maysee.git
 cd Maysee/server
-chmod +x install.sh start.sh
+chmod +x install.sh start.sh panel.sh
 ./install.sh
-./start.sh
+./panel.sh
 \`\`\`
 
 Biarkan Termux berjalan. Untuk penggunaan stabil, nonaktifkan battery optimization Termux dan gunakan wakelock bila perlu. HP harus tetap menyala dan terhubung internet.
@@ -43,6 +43,10 @@ chmod +x install.sh start.sh
 \`\`\`
 
 Untuk produksi, jalankan di belakang HTTPS reverse proxy dan atur firewall agar port API tidak terbuka ke publik tanpa TLS. Jangan expose port 9090 langsung ke internet tanpa perlindungan.
+
+## Panel terminal ASCII
+
+Jalankan `./panel.sh` untuk membuka menu terminal bergaya dashboard. Menu menyediakan start, stop, restart, status, log, update dependensi, dan Cloudflare Quick Tunnel (jika `cloudflared` sudah terpasang).
 
 ## Konfigurasi
 

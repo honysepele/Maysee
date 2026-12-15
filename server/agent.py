@@ -105,7 +105,7 @@ def status():
     if not tunnel_url and tunnel_log.exists():
         try:
             log_text = tunnel_log.read_text("utf-8", errors="ignore")[-20000:]
-            match = re.findall(r"https://[a-zA-Z0-9.-]+\\.trycloudflare\\.com", log_text)
+            match = re.findall(r"https://[a-zA-Z0-9.-]+\.trycloudflare\.com", log_text)
             if match:
                 tunnel_url = match[-1]
         except OSError:

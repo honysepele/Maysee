@@ -37,7 +37,7 @@ load_env
 # persist in .env, and never overwrite an existing password.
 if [ -z "${MAYSEE_PROXY_PASSWORD:-}" ]; then
   PROXY_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
-  printf '\\nMAYSEE_PROXY_PASSWORD=%s\\n' "$PROXY_SECRET" >> .env
+  printf '\nMAYSEE_PROXY_PASSWORD=%s\n' "$PROXY_SECRET" >> .env
   export MAYSEE_PROXY_PASSWORD="$PROXY_SECRET"
   echo "[+] Password SOCKS5 terpisah berhasil dibuat dan disimpan di server/.env."
 fi

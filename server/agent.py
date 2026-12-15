@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
-from flask import Flask, jsonify, request
+from flask import Flask, abort, jsonify, request, send_from_directory
 try:
     import psutil
 except ImportError:
@@ -193,6 +193,31 @@ def command():
 @app.get("/health")
 def health():
     return jsonify(ok=True, service="maysee-server")
+
+
+@app.get("/")
+def website_home():
+    site_dir = WEB_ROOT / "default"
+    if not (site_dir / "index.html").is_file():
+        return ("<!doctype html><html><head><meta name='viewport' content='width=device-width'>"
+                "<title>Maysee Hosting</title></head><body style='font-family:system-ui;max-width:720px;"
+                "margin:12vh auto;padding:24px;background:#101522;color:#eef'>"
+                "<h1>Maysee Hosting aktif</h1><p>Upload website Anda ke folder "
+                "<code>server/sites/default/</code> lalu muat ulang halaman ini.</p></body></html>")
+    return send_from_directory(str(site_dir), "index.html")
+
+
+@app.get("/<path:site_path>")
+def website_files(site_path):
+    site_dir = (WEB_ROOT / "default").resolve()
+    candidate = (site_dir / site_path).resolve()
+    if not candidate.is_relative_to(site_dir):
+        abort(404)
+    if candidate.is_dir():
+        site_path = site_path.rstrip("/") + "/index.html"
+    if not (site_dir / site_path).is_file():
+        abort(404)
+    return send_from_directory(str(site_dir), site_path)
 
 
 if __name__ == "__main__":

@@ -83,6 +83,22 @@ nano sites/default/index.html
 
 Website statis default dan API berbagi host/port. Fitur ini belum melakukan upload file dari aplikasi, otomatis mengubah DNS domain, menerbitkan sertifikat domain custom, atau membuat virtual host untuk banyak domain. Data domain di API saat ini hanya berupa konfigurasi tersimpan, bukan aktivasi DNS/SSL otomatis.
 
+## Proxy internet dari HP server (tanpa root)
+
+Maysee menjalankan proxy SOCKS5 TCP berautentikasi pada port 1080 saat
+`maysee server` dimulai. HP klien harus berada pada Wi-Fi/hotspot/LAN yang
+sama dan mengatur proxy SOCKS5 manual ke IP LAN HP server, port 1080.
+
+- Username default: `maysee`
+- Password: nilai `API_TOKEN` di `server/.env` (jangan bagikan).
+- Hanya TCP CONNECT; UDP, DNS leak protection, dan seluruh trafik perangkat
+  tidak otomatis dialihkan.
+- Ini **proxy aplikasi, bukan VPN penuh atau router gateway**. Aplikasi yang
+  tidak mendukung SOCKS5 tidak akan melewati proxy ini.
+- Jangan expose port 1080 ke internet publik. Android/Termux tanpa root tidak
+  dapat mengaktifkan kernel forwarding/NAT untuk gateway penuh.
+- `./stop-all.sh` menghentikan proxy bersama layanan lain.
+
 ## Cloudflare Tunnel
 
 `run-all.sh` mendeteksi perintah `cloudflared`. Jika belum ada, instal dari panduan resmi:

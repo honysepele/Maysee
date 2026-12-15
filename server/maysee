@@ -120,7 +120,7 @@ case "${1:-server}" in
  server|start)
    if [ ! -x .venv/bin/python ] || [ ! -f .env ]; then
      if ! bash ./install.sh > data/install.log 2>&1; then
-       clear_screen
+
        printf '%b\\n' "${RED}INSTALASI GAGAL • detail: server/data/install.log${RESET}"
        tail -n 20 data/install.log
        exit 1
@@ -129,25 +129,25 @@ case "${1:-server}" in
    touch "$API_LOG" "$TUNNEL_LOG"
    : > data/startup.log
    if ! bash ./run-all.sh > data/startup.log 2>&1; then
-     clear_screen
+
      printf '%b\\n' "${RED}GAGAL MENJALANKAN SERVER • detail: server/data/startup.log${RESET}"
      tail -n 20 data/startup.log
      exit 1
    fi
-   clear_screen
+
    banner
    line
    dashboard
    ;;
  update) bash ./update.sh ;;
  status)
-   clear_screen
+
    banner
    dashboard
    ;;
  logs)
    touch "$API_LOG" "$TUNNEL_LOG" data/proxy.log
-   clear_screen
+
    printf '%b\\n' "${CYAN}MAYSEE • LOG TERBARU${RESET}"
    line
    for f in "$API_LOG" "$TUNNEL_LOG" data/proxy.log; do

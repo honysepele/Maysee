@@ -58,6 +58,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.honysepele.maysee.MayseeViewModel
 import com.honysepele.maysee.ServerStatus
 import com.honysepele.maysee.UiState
+import com.honysepele.maysee.ui.VpnGatewayCard
 
 private const val TAB_HOSTING = 2
 private const val TAB_SETTINGS = 4

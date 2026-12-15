@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 import platform
+import re
 import shutil
 import socket
 import time
@@ -88,6 +89,27 @@ def status():
         ip = socket.gethostbyname(socket.gethostname())
     except OSError:
         ip = "unknown"
+    cloudflared_up = False
+    if psutil:
+        try:
+            for proc in psutil.process_iter(["name", "cmdline"]):
+                pname = (proc.info.get("name") or "").lower()
+                cmdline = " ".join(proc.info.get("cmdline") or []).lower()
+                if "cloudflared" in pname or "cloudflared tunnel" in cmdline:
+                    cloudflared_up = True
+                    break
+        except (psutil.Error, OSError):
+            pass
+    tunnel_url = os.getenv("MAYSEE_PUBLIC_URL", "").strip()
+    tunnel_log = DATA / "cloudflared.log"
+    if not tunnel_url and tunnel_log.exists():
+        try:
+            log_text = tunnel_log.read_text("utf-8", errors="ignore")[-20000:]
+            match = re.findall(r"https://[a-zA-Z0-9.-]+\\.trycloudflare\\.com", log_text)
+            if match:
+                tunnel_url = match[-1]
+        except OSError:
+            pass
     return jsonify({
         "name": "Maysee Server",
         "hostname": socket.gethostname(),
@@ -102,9 +124,9 @@ def status():
             "free_mb": disk_free,
             "percent": round((disk_used / disk_total) * 100, 1) if disk_total else 0,
         },
-        "services": {"agent": True},
+        "services": {"agent": True, "cloudflared": cloudflared_up},
         "net": {"lan_ip": ip, "port": PORT},
-        "tunnel_url": os.getenv("MAYSEE_PUBLIC_URL", ""),
+        "tunnel_url": tunnel_url,
         "ssh": "enabled" if os.getenv("MAYSEE_SSH", "0") == "1" else "disabled",
         "web_local": f"http://127.0.0.1:{PORT}",
         "uptime_s": int(time.monotonic() - STARTED),

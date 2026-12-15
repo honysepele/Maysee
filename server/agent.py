@@ -166,7 +166,8 @@ def status():
             pass
     return jsonify({
         "name": os.getenv("MAYSEE_SERVER_NAME", "Hybrid Yaksa Network"),
-        "hostname": os.getenv("MAYSEE_HOSTNAME", socket.gethostname()),
+        "hostname": os.getenv("MAYSEE_HOSTNAME", "Hybrid Yaksa Network"),
+        "machine_hostname": socket.gethostname(),
         "user": os.getenv("MAYSEE_SERVER_USER", "devnsepele"),
         "platform": platform.platform(),
         "os": platform.system(),

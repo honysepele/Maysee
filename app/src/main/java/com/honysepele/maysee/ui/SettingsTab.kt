@@ -23,6 +23,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.honysepele.maysee.ApiClient
+import com.honysepele.maysee.Socks5Config
 import com.honysepele.maysee.MayseeViewModel
 import kotlinx.coroutines.launch
 
@@ -37,6 +38,13 @@ internal fun SettingsTab(vm: MayseeViewModel) {
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var connecting by rememberSaveable { mutableStateOf(false) }
     var connected by rememberSaveable { mutableStateOf(false) }
+    val savedProxy = ApiClient.currentSocks5Config(context)
+    var proxyHost by rememberSaveable { mutableStateOf(savedProxy.host) }
+    var proxyPort by rememberSaveable { mutableStateOf(savedProxy.port.toString()) }
+    var proxyUser by rememberSaveable { mutableStateOf(savedProxy.username) }
+    var proxyPassword by rememberSaveable { mutableStateOf(savedProxy.password.ifBlank { saved.token }) }
+    var proxyTesting by rememberSaveable { mutableStateOf(false) }
+    var proxyMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
     GlassCard(Modifier.fillMaxWidth()) {
         SectionTitle("Sambungan server", "Cukup isi alamat server lalu tekan Sambungkan.")
@@ -124,6 +132,47 @@ internal fun SettingsTab(vm: MayseeViewModel) {
             } catch (e: Exception) {
                 message = e.message ?: "Gagal menyimpan token"
             }
+        }
+    }
+
+    GlassCard(Modifier.fillMaxWidth()) {
+        SectionTitle("Internet aplikasi melalui server Maysee", "Atur SOCKS5 server. Tes ini memastikan koneksi internet aplikasi melewati HP server.")
+        SettingsField(proxyHost, { proxyHost = it }, "IP server / 127.0.0.1", KeyboardType.Uri)
+        SettingsField(proxyPort, { proxyPort = it.filter(Char::isDigit).take(5) }, "Port SOCKS5")
+        SettingsField(proxyUser, { proxyUser = it }, "Username SOCKS5")
+        SettingsField(proxyPassword, { proxyPassword = it }, "Password SOCKS5", KeyboardType.Password, secret = true)
+        Text(
+            "Default server: port 1080, username maysee, password API_TOKEN server. Untuk koneksi LAN, kedua HP harus satu Wi-Fi/hotspot. Jika memakai tunnel TCP, alamat lokalnya biasanya 127.0.0.1 dengan port lokal yang diteruskan cloudflared.",
+            color = Color.White.copy(alpha = 0.72f),
+            fontSize = 12.sp,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        GlassTextButton(
+            label = if (proxyTesting) "Menguji internet..." else "Simpan & tes internet melalui server",
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            enabled = !proxyTesting && proxyHost.isNotBlank() && proxyPort.isNotBlank(),
+        ) {
+            scope.launch {
+                proxyTesting = true
+                proxyMessage = null
+                try {
+                    val cfg = Socks5Config(
+                        host = proxyHost.trim(),
+                        port = proxyPort.toInt(),
+                        username = proxyUser.trim(),
+                        password = proxyPassword,
+                    )
+                    ApiClient.saveSocks5Config(context, cfg)
+                    proxyMessage = ApiClient.testSocks5(cfg)
+                } catch (e: Exception) {
+                    proxyMessage = "Proxy belum berhasil: ${e.message ?: "periksa alamat dan kredensial"}"
+                } finally {
+                    proxyTesting = false
+                }
+            }
+        }
+        proxyMessage?.let {
+            Text(it, color = if (it.startsWith("Internet melalui")) Mint else Coral, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
 

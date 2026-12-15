@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+SERVER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SERVER_DIR"
+mkdir -p data
+API_LOG="data/server.log"
+TUNNEL_LOG="data/cloudflared.log"
+PID_FILE="data/maysee.pid"
+TUNNEL_PID="data/cloudflared.pid"
+CYAN=$'\033[96m'; GREEN=$'\033[92m'; YELLOW=$'\033[93m'; RED=$'\033[91m'; PURPLE=$'\033[95m'; RESET=$'\033[0m'
+
+banner() {
+  printf '%b' "$CYAN"
+  cat <<'ART'
+ __  __   _   __   __ ____  _____ _____
+|  \/  | / \  \ \ / / / ___|| ____| ____|
+| |\/| |/ _ \  \ V /  \___ \|  _| |  _|
+| |  | / ___ \  | |    ___) | |___| |___
+|_|  |_/_/   \_\ |_|   |____/|_____|_____|
+ART
+  printf '%b\n' "${PURPLE}          MAYSEE SERVER CONTROL CENTER${RESET}"
+  printf '%b\n' "${CYAN}================================================${RESET}"
+}
+alive() { [ -f "$1" ] && kill -0 "$(cat "$1" 2>/dev/null)" 2>/dev/null; }
+show_status() {
+  if curl -fsS --max-time 2 "http://127.0.0.1:${MAYSEE_PORT:-9090}/health" >/dev/null 2>&1; then
+    printf ' API       %b● ONLINE%b\n' "$GREEN" "$RESET"
+  else
+    printf ' API       %b● OFFLINE%b\n' "$RED" "$RESET"
+  fi
+  if alive "$TUNNEL_PID"; then
+    printf ' TUNNEL    %b● RUNNING%b\n' "$GREEN" "$RESET"
+  else
+    printf ' TUNNEL    %b● STOPPED / NOT INSTALLED%b\n' "$YELLOW" "$RESET"
+  fi
+  if [ -s data/public-url.txt ]; then printf ' PUBLIC    %s\n' "$(cat data/public-url.txt)"; fi
+  printf ' LOCAL     http://127.0.0.1:${MAYSEE_PORT:-9090}\n'
+}
+live_logs() {
+  touch "$API_LOG" "$TUNNEL_LOG"
+  printf '\n%b  LIVE SERVER LOGS%b  (Ctrl+C hanya keluar dari tampilan log)\n' "$PURPLE" "$RESET"
+  printf '%b------------------------------------------------%b\n' "$CYAN" "$RESET"
+  tail -n 20 -F "$API_LOG" "$TUNNEL_LOG"
+}
+case "${1:-help}" in
+  server|start)
+    banner
+    echo " [1/2] Menyalakan API dan website..."
+    ./run-all.sh
+    echo
+    show_status
+    live_logs
+    ;;
+  stop)
+    ./stop-all.sh
+    ;;
+  status)
+    banner
+    show_status
+    ;;
+  logs)
+    live_logs
+    ;;
+  help|-h|--help)
+    banner
+    echo " Penggunaan:"
+    echo "   maysee server   Jalankan semua layanan + log live"
+    echo "   maysee status   Lihat status API dan tunnel"
+    echo "   maysee logs     Pantau log live"
+    echo "   maysee stop     Hentikan API dan tunnel"
+    ;;
+  *)
+    echo "Perintah tidak dikenal: $1"
+    echo "Jalankan: maysee help"
+    exit 2
+    ;;
+esac

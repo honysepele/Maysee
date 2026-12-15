@@ -18,54 +18,50 @@ dashboard() {
   python - <<'PY'
 import json, urllib.request, os
 from pathlib import Path
-try:
-    with urllib.request.urlopen("http://127.0.0.1:"+os.getenv("MAYSEE_PORT","9090")+"/api/status", timeout=3) as r:
-        d=json.load(r)
-    ram=d.get("ram",{}); disk=d.get("disk",{}); net=d.get("net",{}); svc=d.get("services",{}); uplink=d.get("uplink",{})
-    def mb(n): return f"{int(n or 0):,} MB"
-    print(" STATUS       : ONLINE")
-    print(" NETWORK NAME : "+str(d.get("name","Hybrid Yaksa Network")))
-    print(" SERVER USER  : "+str(d.get("user","devnsepele")))
-    print(f" CPU          : {d.get('cpu_percent',0)}%  ({d.get('cpu_cores',1)} core)")
-    print(f" RAM          : {mb(ram.get('used_mb'))} / {mb(ram.get('total_mb'))}  | tersedia {mb(ram.get('avail_mb'))}")
-    print(f" STORAGE      : {mb(disk.get('used_mb'))} / {mb(disk.get('total_mb'))}  | {disk.get('percent',0)}%")
-    print(f" HOST         : {d.get('hostname','-')}  | {d.get('platform','-')}")
-    print(f" NETWORK      : {net.get('lan_ip','-')}:{net.get('port',9090)}")
-    kind={"wifi":"Wi-Fi","cellular":"Data seluler","ethernet":"Ethernet"}.get(uplink.get("type"),"Tidak terdeteksi")
-    print(" INTERNET VIA : "+kind+" ("+str(uplink.get("interface") or "-")+")")
-    print(f" CLOUDFLARE   : {'ONLINE' if svc.get('cloudflared') else 'OFFLINE'}")
-    print(f" PUBLIC URL   : {d.get('tunnel_url') or 'Belum tersedia'}")
-    print(" TUNNEL MODE  : "+str(d.get("tunnel_mode","cloudflare_http"))+" (akses publik HTTP/API)")
-    print(" PUBLIC ACCESS: "+str(d.get("tunnel_url") or "Menunggu URL tunnel"))
-    print(f" LOCAL URL    : {d.get('web_local','http://127.0.0.1:9090')}")
-    up=int(d.get('uptime_s',0)); print(f" UPTIME       : {up//86400}h {(up%86400)//3600}m {(up%3600)//60}s")
-except Exception as e:
-    print(" STATUS       : API belum merespons -",e)
 env={}
 for raw in Path(".env").read_text(errors="ignore").splitlines() if Path(".env").exists() else []:
     if "=" in raw and not raw.lstrip().startswith("#"):
         k,v=raw.split("=",1); env[k.strip()]=v.strip().strip('"').strip("'")
-token=env.get("API_TOKEN","")
-proxy_user=env.get("MAYSEE_PROXY_USER","maysee")
-proxy_pass=env.get("MAYSEE_PROXY_PASSWORD","")
-proxy_port=env.get("MAYSEE_PROXY_PORT","1080")
-lan_ip="-"
+port=env.get("MAYSEE_PORT","9090")
+d={}
 try:
-    lan_ip=str(d.get("net",{}).get("lan_ip") or "-")
+    with urllib.request.urlopen("http://127.0.0.1:"+port+"/api/status", timeout=3) as r:
+        d=json.load(r)
 except Exception:
     pass
-print(" API TOKEN    : "+("TERSEDIA (disembunyikan)" if token else "BELUM DIATUR"))
-print(" TOKEN HEADER : "+env.get("API_HEADER","X-Token"))
+ram=d.get("ram",{}); disk=d.get("disk",{}); svc=d.get("services",{})
+def mb(n): return f"{int(n or 0):,} MB"
+def value(x): return str(x) if x else "BELUM DIATUR"
+print(" MAYSEE SERVER")
+print(" STATUS       : "+("ONLINE" if d else "OFFLINE"))
+if d:
+    print(" CPU / CORE   : "+str(d.get("cpu_percent",0))+"% / "+str(d.get("cpu_cores",1)))
+    print(" RAM          : "+mb(ram.get("used_mb"))+" / "+mb(ram.get("total_mb")))
+    print(" STORAGE      : "+mb(disk.get("used_mb"))+" / "+mb(disk.get("total_mb")))
+    print(" UPTIME       : "+str(int(d.get("uptime_s",0))//3600)+" jam")
 print("")
-print(" SAMBUNGAN SOCKS5 TCP")
-print(" HOST         : "+lan_ip+" (gunakan IP LAN server)")
-print(" PORT         : "+proxy_port)
-print(" USERNAME     : "+proxy_user)
-print(" PASSWORD     : "+(proxy_pass if proxy_pass else "BELUM DIBUAT"))
-print(" AUTH         : Username + Password")
-print(" JENIS        : SOCKS5 TCP CONNECT")
-print(" CATATAN      : Hanya untuk perangkat di Wi-Fi/hotspot/LAN yang sama.")
-print("                URL Quick Tunnel Cloudflare bukan alamat SOCKS5.")
+print(" AKSES API PUBLIK")
+public=env.get("MAYSEE_PUBLIC_URL","").strip()
+try:
+    public=public or Path("data/public-url.txt").read_text().strip()
+except OSError:
+    pass
+print(" HTTPS URL    : "+value(public))
+print(" API TOKEN    : "+value(env.get("API_TOKEN","")))
+print(" HEADER       : "+env.get("API_HEADER","X-Token"))
+print("")
+print(" SOCKS5 INTERNET")
+hostname=env.get("MAYSEE_PROXY_PUBLIC_HOSTNAME","").strip()
+print(" DOMAIN       : "+value(hostname))
+print(" PORT         : "+env.get("MAYSEE_PROXY_PUBLIC_PORT","443" if hostname else "BELUM DIATUR"))
+print(" USERNAME     : "+env.get("MAYSEE_PROXY_USER","maysee"))
+print(" PASSWORD     : "+value(env.get("MAYSEE_PROXY_PASSWORD","")))
+print(" STATUS       : "+("NAMED TUNNEL" if hostname and env.get("MAYSEE_CF_TUNNEL_TOKEN") else "BELUM SIAP • perlu Named Tunnel + Access"))
+print(" CLIENT       : cloudflared access tcp --hostname "+(hostname or "<domain-anda>")+" --url 127.0.0.1:1081")
+print(" PROXY APP    : SOCKS5 127.0.0.1:1081 (setelah tunnel klien aktif)")
+print("")
+print(" LAYANAN      : API "+("ON" if d else "OFF")+" | Cloudflare "+("ON" if svc.get("cloudflared") else "OFF"))
+print(" CATATAN      : Token dan password adalah rahasia. Jangan kirim screenshot dashboard.")
 PY
 }
 case "${1:-server}" in
@@ -82,22 +78,13 @@ case "${1:-server}" in
      cat data/startup.log
      exit 1
    fi
-   printf '%b\n' "${CYAN}MAYSEE • LOG PENYAMBUNGAN${RESET}"
-   line
-   cat data/startup.log
-   line
-   printf '%b\n' "${GREEN}Semua log startup sudah ditampilkan. Menyiapkan dashboard bersih...${RESET}"
-   sleep 1
    clear_screen
    banner
    line
    dashboard
    line
-   printf '%b\n' "${GREEN}SERVER AKTIF • LOG BARU DITAMPILKAN DI BAWAH${RESET}"
-   printf '%b\n' "${DIM}Ctrl+C hanya menutup tampilan log, bukan menghentikan server.${RESET}"
-   line
-   # Start from new log entries only; do not replay old requests from previous sessions.
-   tail -n 0 -F "$API_LOG" "$TUNNEL_LOG" 2>/dev/null | grep --line-buffered -vi '401 unauthorized\|HTTP/1.1" 401'
+   printf '%b\n' "${GREEN}SERVER AKTIF • TAMPILAN RINGKAS${RESET}"
+   printf '%b\n' "${DIM}Ketik maysee status untuk menyegarkan. Ketik maysee logs untuk log terbaru.${RESET}"
    ;;
  update)
    bash ./update.sh
@@ -109,7 +96,16 @@ case "${1:-server}" in
    ;;
  logs)
    touch "$API_LOG" "$TUNNEL_LOG"
-   tail -n 30 -F "$API_LOG" "$TUNNEL_LOG" | grep --line-buffered -vi '401 unauthorized\|HTTP/1.1" 401'
+   clear_screen
+   printf '%b\n' "${CYAN}MAYSEE • LOG TERBARU${RESET}"
+   line
+   for f in "$API_LOG" "$TUNNEL_LOG"; do
+     if [ -s "$f" ]; then
+       printf '%s\n' "--- ${f} ---"
+       tail -n 8 "$f" | grep -vi '401 unauthorized\|HTTP/1.1" 401' | tail -n 5 || true
+     fi
+   done
+   line
    ;;
  help|-h|--help)
    echo "Cukup ketik: maysee"

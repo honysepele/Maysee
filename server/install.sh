@@ -76,6 +76,7 @@ fi
 
 echo
 echo "[OK] Instalasi selesai."
-echo "Termux: ./panel.sh"
-echo "VPS   : sudo systemctl start maysee"
+echo "Semua OS: ./run-all.sh"
+echo "Panel   : ./panel.sh"
+echo "VPS     : sudo systemctl start maysee"
 echo "Token : simpan rahasia di server/.env (jangan kirim ke siapa pun)"

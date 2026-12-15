@@ -47,6 +47,28 @@ object ApiClient {
         return t
     }
 
+    /**
+     * Ringkasan konfigurasi yang tertanam di APK, untuk membantu mencari penyebab gagal.
+     * Isi token tidak ditampilkan, hanya panjangnya.
+     */
+    fun diagnostics(): String {
+        val token = cleanToken(BuildConfig.API_TOKEN)
+        val warnings = buildList {
+            if (BuildConfig.API_BASE.isBlank()) add("API_BASE kosong (secret belum terbaca saat build)")
+            if (token.isBlank()) add("API_TOKEN kosong (secret belum terbaca saat build)")
+            if (token.contains("sensor", ignoreCase = true)) add("token masih berisi kata 'sensor'")
+            if (token.any { it.isWhitespace() }) add("token mengandung spasi")
+            if (BuildConfig.API_BASE.isNotBlank() && !BuildConfig.API_BASE.contains(":9090")) {
+                add("API_BASE tidak memuat port 9090")
+            }
+        }
+        return buildString {
+            append("Server: ${normalizeBase(BuildConfig.API_BASE)}")
+            append("\nHeader: ${BuildConfig.API_HEADER.trim()} | Panjang token: ${token.length}")
+            if (warnings.isNotEmpty()) append("\nPeriksa: ${warnings.joinToString("; ")}")
+        }
+    }
+
     private fun request(path: String): Request.Builder {
         require(BuildConfig.API_BASE.isNotBlank()) { "API_BASE belum diatur" }
         val token = cleanToken(BuildConfig.API_TOKEN)
@@ -63,8 +85,9 @@ object ApiClient {
                 error("Token ditolak (HTTP ${res.code}). Periksa secret API_TOKEN dan API_HEADER")
             }
             if (optional && (res.code == 404 || res.code == 501)) throw NotActiveException()
-            if (!res.isSuccessful) error("HTTP ${res.code}")
-            res.body?.string().orEmpty()
+            val body = res.body?.string().orEmpty()
+            if (!res.isSuccessful) error("HTTP ${res.code}: ${body.take(120)}")
+            body
         }
 
     suspend fun status(): ServerStatus = withContext(Dispatchers.IO) {

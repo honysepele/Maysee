@@ -39,28 +39,68 @@ if [ ! -x .venv/bin/python ]; then
 fi
 
 PORT="${MAYSEE_PORT:-9090}"
-# Restart API on each one-command launch so updated code/config is actually loaded.
-if alive "$PID_FILE"; then
-  OLD_PID="$(cat "$PID_FILE")"
+# Find stale Maysee API processes even when an old PID file was lost.
+# Only stop processes whose working directory is this exact server folder.
+mapfile -t OLD_PIDS < <(.venv/bin/python - "$PWD" <<'PY'
+import os, sys
+root = os.path.realpath(sys.argv[1])
+for entry in os.listdir("/proc"):
+    if not entry.isdigit():
+        continue
+    try:
+        cwd = os.path.realpath(f"/proc/{entry}/cwd")
+        raw = open(f"/proc/{entry}/cmdline", "rb").read().replace(b"\\0", b" ").decode(errors="ignore")
+        if cwd == root and "agent.py" in raw and "maysee" not in raw.split()[0].lower():
+            print(entry)
+    except (OSError, IndexError):
+        pass
+PY
+)
+for OLD_PID in "${OLD_PIDS[@]}"; do
+  [ "$OLD_PID" = "$" ] && continue
+  echo "[i] Menghentikan proses Maysee lama (PID $OLD_PID)..."
   kill "$OLD_PID" 2>/dev/null || true
-  for _ in $(seq 1 10); do
-    kill -0 "$OLD_PID" 2>/dev/null || break
-    sleep 0.3
-  done
-fi
-rm -f "$PID_FILE"
-nohup .venv/bin/python agent.py >> "$API_LOG" 2>&1 &
-echo $! > "$PID_FILE"
-echo "[+] API dimulai ulang dengan kode terbaru..."
-
-ready=0
+done
 for _ in $(seq 1 20); do
-  if curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then ready=1; break; fi
+  STILL_RUNNING=0
+  for OLD_PID in "${OLD_PIDS[@]}"; do
+    if kill -0 "$OLD_PID" 2>/dev/null; then STILL_RUNNING=1; fi
+  done
+  [ "$STILL_RUNNING" -eq 0 ] && break
+  sleep 0.25
+done
+rm -f "$PID_FILE"
+
+# Start with a fresh log so old requests cannot be mistaken for this session.
+: > "$API_LOG"
+nohup .venv/bin/python agent.py >> "$API_LOG" 2>&1 &
+NEW_PID=$!
+echo "$NEW_PID" > "$PID_FILE"
+echo "[+] API dimulai dengan PID baru: $NEW_PID"
+
+# A response from an old process is NOT a successful start. Verify the PID
+# reported by /health is exactly the process launched above.
+ready=0
+for _ in $(seq 1 25); do
+  if ! kill -0 "$NEW_PID" 2>/dev/null; then break; fi
+  if .venv/bin/python - "$PORT" "$NEW_PID" <<'PY'
+import json, sys, urllib.request
+try:
+    with urllib.request.urlopen("http://127.0.0.1:%s/health" % sys.argv[1], timeout=1) as r:
+        data = json.load(r)
+    raise SystemExit(0 if int(data.get("pid", -1)) == int(sys.argv[2]) else 1)
+except Exception:
+    raise SystemExit(1)
+PY
+  then ready=1; break; fi
   sleep 1
 done
 if [ "$ready" -ne 1 ]; then
-  echo "[ERR] API gagal merespons. Log terakhir:"
-  tail -n 30 "$API_LOG" || true
+  echo "[ERR] API baru tidak berhasil mengambil port $PORT."
+  echo "[ERR] Jika port dipakai aplikasi lain, Maysee tidak akan mematikannya otomatis."
+  rm -f "$PID_FILE"
+  echo "[ERR] Log proses terbaru:"
+  tail -n 40 "$API_LOG" || true
   exit 1
 fi
 printf '%b\n' "${green}[OK] API aktif: http://127.0.0.1:$PORT$reset"

@@ -128,6 +128,12 @@ object ApiClient {
         parseStatus(execute(request("api/status", authenticated = false).get().build()))
     }
 
+    /** Verify the user-entered token against a protected read-only endpoint. */
+    suspend fun verifyToken(): String = withContext(Dispatchers.IO) {
+        execute(request("api/domains").get().build(), optional = true)
+        "Token valid — server berhasil diverifikasi."
+    }
+
     /** Endpoint perintah masih placeholder, sesuaikan dengan API server. */
     suspend fun command(cmd: String): String = withContext(Dispatchers.IO) {
         val body = JSONObject().put("command", cmd).toString().toRequestBody(jsonType)

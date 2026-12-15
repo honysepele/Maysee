@@ -41,7 +41,15 @@ chmod +x *.sh
 ./run-all.sh
 ```
 
-Agar berjalan stabil, jangan force-stop Termux, izinkan aktivitas latar belakang, nonaktifkan optimasi baterai untuk Termux, dan jaga HP tetap menyala serta tersambung internet. Android dapat menghentikan proses latar belakang; untuk uptime tinggi gunakan VPS.
+### Mode HP spesifikasi rendah (RAM 1 GB / storage 8 GB, tanpa root)
+
+Server berjalan tanpa root dan tidak membutuhkan Docker. Dependensi dipangkas menjadi Flask saja; statistik RAM dibaca langsung dari `/proc/meminfo`, tanpa psutil. API berjalan satu thread agar penggunaan memori lebih terkontrol. Installer tidak meng-upgrade pip dan tidak menyimpan cache unduhan.
+
+- Sisakan ruang kosong sekitar 1 GB sebelum instalasi; kebutuhan aktual bergantung versi Android dan paket.
+- Tutup aplikasi berat dan jangan jalankan build Android bersamaan.
+- Nonaktifkan optimasi baterai untuk Termux, izinkan aktivitas latar belakang, dan jangan force-stop Termux.
+- Cloudflare Tunnel opsional dan menambah pemakaian RAM/jaringan. Jika HP terasa berat, jalankan API lokal saja atau pindahkan tunnel ke VPS.
+- Android dapat membatasi proses latar belakang. RAM 1 GB sangat terbatas, jadi uptime tidak dijamin; VPS lebih cocok untuk server publik 24/7.
 
 ## Instalasi VPS Ubuntu/Debian
 

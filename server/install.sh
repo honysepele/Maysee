@@ -26,8 +26,8 @@ fi
 
 if [ ! -d .venv ]; then "$PYTHON" -m venv .venv; fi
 . .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+# Avoid pip upgrade and cache overhead on low-storage phones.
+python -m pip install --no-cache-dir -r requirements.txt
 
 if [ ! -f .env ]; then
   cp .env.example .env

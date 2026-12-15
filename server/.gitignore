@@ -7,3 +7,5 @@ data/*.json
 sites/*
 !sites/.gitkeep
 *.log
+
+*.pid

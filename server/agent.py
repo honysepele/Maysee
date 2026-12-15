@@ -52,7 +52,11 @@ def authorized():
 
 @app.before_request
 def protect_api():
-    if request.path.startswith("/api/") and not authorized():
+    # Monitoring status bersifat read-only dan boleh diakses tanpa token agar
+    # APK dapat langsung memantau server lokal. Semua endpoint API lainnya
+    # tetap memerlukan token, terutama operasi yang mengubah data.
+    public_readonly = request.method == "GET" and request.path == "/api/status"
+    if request.path.startswith("/api/") and not public_readonly and not authorized():
         return jsonify(error="unauthorized", message="Token API tidak valid"), 401
 
 

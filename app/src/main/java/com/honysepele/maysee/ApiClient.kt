@@ -1,10 +1,12 @@
 package com.honysepele.maysee
 
 import android.content.Context
+import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.MultipartBody
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
@@ -234,6 +236,19 @@ object ApiClient {
             val q = URLEncoder.encode(domain, "UTF-8")
             execute(request("api/domains?domain=$q").delete().build(), optional = true)
         }
+    }
+
+    suspend fun uploadWebsite(context: Context, uri: Uri, siteName: String): String = withContext(Dispatchers.IO) {
+        val cleanName = siteName.trim().ifBlank { "website" }
+        require(cleanName.matches(Regex("^[A-Za-z0-9_-]{1,48}$"))) { "Nama situs hanya boleh huruf, angka, - dan _" }
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: error("File ZIP tidak dapat dibaca")
+        require(bytes.isNotEmpty() && bytes.size <= 32 * 1024 * 1024) { "ZIP kosong atau lebih dari 32 MB" }
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("site_name", cleanName)
+            .addFormDataPart("file", "$cleanName.zip", bytes.toRequestBody("application/zip".toMediaType()))
+            .build()
+        execute(request("api/hosting/upload").post(body).build())
     }
 
     suspend fun sites(): List<SiteItem> = withContext(Dispatchers.IO) {

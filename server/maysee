@@ -9,10 +9,7 @@ PURPLE=$'\033[38;5;141m'; CYAN=$'\033[38;5;81m'; GREEN=$'\033[38;5;82m'; YELLOW=
 line() { printf '%b\n' "${DIM}────────────────────────────────────────────────────${RESET}"; }
 clear_screen() { printf '\033[2J\033[H'; }
 banner() {
-  printf '%b\n' "${CYAN}╭──────────────────────────────────────────────────╮"
-  printf '%b\n' "│          HYBRID YAKSA NETWORK                    │"
-  printf '%b\n' "│             ONE COMMAND • AUTO RUN               │"
-  printf '%b\n' "╰──────────────────────────────────────────────────╯${RESET}"
+  printf '%b\n' "${CYAN}MAYSEE${RESET}"
 }
 dashboard() {
   python - <<'PY'
@@ -82,9 +79,6 @@ case "${1:-server}" in
    banner
    line
    dashboard
-   line
-   printf '%b\n' "${GREEN}SERVER AKTIF • TAMPILAN RINGKAS${RESET}"
-   printf '%b\n' "${DIM}Ketik maysee status untuk menyegarkan. Ketik maysee logs untuk log terbaru.${RESET}"
    ;;
  update)
    bash ./update.sh

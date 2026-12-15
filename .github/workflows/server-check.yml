@@ -36,7 +36,8 @@ jobs:
           client = agent.app.test_client()
           assert client.get("/health").status_code == 200
           assert client.get("/").status_code == 200
-          assert client.get("/api/status").status_code == 401
-          assert client.get("/api/status", headers={"X-Token": "ci-test-token"}).status_code == 200
+          assert client.get("/api/status").status_code == 200
+          assert client.get("/api/command", json={"command": "refresh"}).status_code == 401
+          assert client.get("/api/command", headers={"X-Token": "ci-test-token"}, json={"command": "refresh"}).status_code == 405
           print("Maysee API and static website smoke tests passed")
           PY

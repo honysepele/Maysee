@@ -180,7 +180,7 @@ def status():
             "free_mb": disk_free,
             "percent": round((disk_used / disk_total) * 100, 1) if disk_total else 0,
         },
-        "services": {"agent": True, "cloudflared": cloudflared_up},
+        "services": {"agent": True, "cloudflared": cloudflared_up, "proxy": proxy_up},
         "net": {"lan_ip": ip, "port": PORT},
         "uplink": detect_uplink(),
         "tunnel_url": tunnel_url,

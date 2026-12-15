@@ -17,5 +17,6 @@ stop_pid() {
     echo "[i] $label tidak berjalan"
   fi
 }
+stop_pid data/proxy.pid "SOCKS5 Proxy"
 stop_pid data/cloudflared.pid "Cloudflare Tunnel"
 stop_pid data/maysee.pid "Maysee API"

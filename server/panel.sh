@@ -84,6 +84,8 @@ while true; do
   echo " [7] STOP CLOUDFLARE TUNNEL"
   echo " [8] LIHAT LOG TUNNEL"
   echo " [9] UPDATE SOURCE DARI GITHUB"
+  echo " [10] START SEMUA LAYANAN"
+  echo " [11] STOP SEMUA LAYANAN"
   echo " [0] KELUAR"
   printf '%b' "$purple"
   read -r -p "maysee@server > " choice
@@ -98,6 +100,8 @@ while true; do
     7) stop_tunnel ;;
     8) tail -n 60 "$TUNNEL_LOG" 2>/dev/null || echo "Log tunnel belum tersedia" ;;
     9) ./update.sh ;;
+    10) ./run-all.sh ;;
+    11) ./stop-all.sh ;;
     0) exit 0 ;;
     *) echo "Pilihan tidak dikenal" ;;
   esac

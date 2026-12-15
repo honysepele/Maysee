@@ -157,8 +157,17 @@ internet awal yang diizinkan operator untuk mencapai Cloudflare.
    hanya mengizinkan identitas Anda. Jangan publikasikan TCP proxy tanpa Access.
 4. Simpan token tunnel di `server/.env` sebagai
    `MAYSEE_CF_TUNNEL_TOKEN=TOKEN_NAMED_TUNNEL` dan hostname yang dibuat di Cloudflare
-   sebagai `MAYSEE_PROXY_PUBLIC_HOSTNAME=proxy.domain-anda.com`. Opsional:
-   `MAYSEE_PROXY_PUBLIC_PORT=443`. Jangan kirim atau commit token.
+   sebagai `MAYSEE_PROXY_PUBLIC_HOSTNAME=proxy.domain-anda.com`. `MAYSEE_PROXY_PUBLIC_PORT=443`
+   adalah port edge Cloudflare yang umum dipakai untuk Access TCP; port SOCKS5 lokal tetap
+   `MAYSEE_PROXY_PORT=1080`. Jangan kirim atau commit token.
+
+**Penting tentang otomatisasi:** Quick Tunnel menghasilkan hostname acak untuk HTTP/API saja.
+Token Named Tunnel tidak memuat hostname publik atau konfigurasi DNS yang dapat dibaca lokal.
+Karena itu Maysee tidak bisa menebak/mengambil hostname TCP atau port publik dari token tunnel.
+Hostname harus dibuat pada akun Cloudflare dan dicatat di `.env`; dashboard Maysee sekarang
+memisahkan URL API, hostname SOCKS5, port edge, mode tunnel, dan status proses agar tidak
+menampilkan Quick Tunnel sebagai SOCKS5 publik. Port 443 adalah nilai default Cloudflare,
+bukan hasil deteksi otomatis dari tunnel.
 5. Jalankan ulang `./run-all.sh`. Jika token tersedia, server memakai named
    tunnel; tanpa token, Quick Tunnel lama tetap hanya untuk HTTP/API.
 

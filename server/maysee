@@ -46,8 +46,26 @@ for raw in Path(".env").read_text(errors="ignore").splitlines() if Path(".env").
     if "=" in raw and not raw.lstrip().startswith("#"):
         k,v=raw.split("=",1); env[k.strip()]=v.strip().strip('"').strip("'")
 token=env.get("API_TOKEN","")
+proxy_user=env.get("MAYSEE_PROXY_USER","maysee")
+proxy_pass=env.get("MAYSEE_PROXY_PASSWORD","")
+proxy_port=env.get("MAYSEE_PROXY_PORT","1080")
+lan_ip="-"
+try:
+    lan_ip=str(d.get("net",{}).get("lan_ip") or "-")
+except Exception:
+    pass
 print(" API TOKEN    : "+("TERSEDIA (disembunyikan)" if token else "BELUM DIATUR"))
 print(" TOKEN HEADER : "+env.get("API_HEADER","X-Token"))
+print("")
+print(" SAMBUNGAN SOCKS5 TCP")
+print(" HOST         : "+lan_ip+" (gunakan IP LAN server)")
+print(" PORT         : "+proxy_port)
+print(" USERNAME     : "+proxy_user)
+print(" PASSWORD     : "+(proxy_pass if proxy_pass else "BELUM DIBUAT"))
+print(" AUTH         : Username + Password")
+print(" JENIS        : SOCKS5 TCP CONNECT")
+print(" CATATAN      : Hanya untuk perangkat di Wi-Fi/hotspot/LAN yang sama.")
+print("                URL Quick Tunnel Cloudflare bukan alamat SOCKS5.")
 PY
 }
 case "${1:-server}" in

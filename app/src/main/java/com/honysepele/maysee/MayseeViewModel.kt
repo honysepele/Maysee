@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -151,7 +152,7 @@ class MayseeViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun pollLoop() {
         var fails = 0
-        while (isActive) {
+        while (currentCoroutineContext().isActive) {
             delay(5_000)
             if (_state.value.booting) continue
             try {

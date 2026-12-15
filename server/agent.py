@@ -69,16 +69,21 @@ def service_state(name):
 @app.get("/api/status")
 def status():
     disk = shutil.disk_usage(str(ROOT))
-    ram = {"used_mb": 0, "total_mb": 0, "percent": 0}
+    ram = {"total_mb": 0, "used_mb": 0, "free_mb": 0, "avail_mb": 0}
     cpu = 0
     if psutil:
         mem = psutil.virtual_memory()
         ram = {
-            "used_mb": round(mem.used / 1048576),
             "total_mb": round(mem.total / 1048576),
-            "percent": mem.percent,
+            "used_mb": round(mem.used / 1048576),
+            "free_mb": round(mem.free / 1048576),
+            "avail_mb": round(mem.available / 1048576),
         }
         cpu = psutil.cpu_percent(interval=0.1)
+    disk = shutil.disk_usage(str(ROOT))
+    disk_total = round(disk.total / 1048576)
+    disk_used = round((disk.total - disk.free) / 1048576)
+    disk_free = round(disk.free / 1048576)
     try:
         ip = socket.gethostbyname(socket.gethostname())
     except OSError:
@@ -86,20 +91,21 @@ def status():
     return jsonify({
         "name": "Maysee Server",
         "hostname": socket.gethostname(),
+        "user": os.getenv("USER", "server"),
         "platform": platform.platform(),
         "os": platform.system(),
         "cpu_percent": cpu,
         "ram": ram,
         "disk": {
-            "used_gb": round((disk.total - disk.free) / 1073741824, 2),
-            "total_gb": round(disk.total / 1073741824, 2),
-            "free_gb": round(disk.free / 1073741824, 2),
-            "percent": round((disk.total - disk.free) / disk.total * 100, 1) if disk.total else 0,
+            "total_mb": disk_total,
+            "used_mb": disk_used,
+            "free_mb": disk_free,
+            "percent": round((disk_used / disk_total) * 100, 1) if disk_total else 0,
         },
-        "services": {"agent": service_state("agent")},
-        "net": {"ip": ip, "port": PORT},
+        "services": {"agent": True},
+        "net": {"lan_ip": ip, "port": PORT},
         "tunnel_url": os.getenv("MAYSEE_PUBLIC_URL", ""),
-        "ssh": {"enabled": os.getenv("MAYSEE_SSH", "0") == "1"},
+        "ssh": "enabled" if os.getenv("MAYSEE_SSH", "0") == "1" else "disabled",
         "web_local": f"http://127.0.0.1:{PORT}",
         "uptime_s": int(time.monotonic() - STARTED),
     })

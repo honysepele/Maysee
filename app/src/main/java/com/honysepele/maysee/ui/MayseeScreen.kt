@@ -1,6 +1,5 @@
 package com.honysepele.maysee.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,10 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,14 +25,14 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,7 +48,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
@@ -64,14 +59,17 @@ import com.honysepele.maysee.MayseeViewModel
 import com.honysepele.maysee.ServerStatus
 import com.honysepele.maysee.UiState
 
-private val Mint = Color(0xFF3EE0C5)
-private val Amber = Color(0xFFFFC857)
-private val Coral = Color(0xFFFF6B6B)
+private const val TAB_HOSTING = 2
 
 @Composable
 fun MayseeScreen(vm: MayseeViewModel = viewModel()) {
     val s by vm.state.collectAsState()
+    val hosting by vm.hosting.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
+
+    LaunchedEffect(tab) {
+        if (tab == TAB_HOSTING) vm.loadHosting()
+    }
 
     Box(
         Modifier
@@ -85,6 +83,14 @@ fun MayseeScreen(vm: MayseeViewModel = viewModel()) {
                 .size(240.dp)
                 .blur(80.dp)
                 .background(Color(0xFFFF6FD8).copy(alpha = 0.55f), CircleShape)
+        )
+        Box(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .offset(70.dp, (-40).dp)
+                .size(200.dp)
+                .blur(80.dp)
+                .background(Color(0xFF7A8CFF).copy(alpha = 0.45f), CircleShape)
         )
         Box(
             Modifier
@@ -105,7 +111,9 @@ fun MayseeScreen(vm: MayseeViewModel = viewModel()) {
             ) {
                 Header(s)
                 val st = s.status
-                if (st == null) {
+                if (tab == TAB_HOSTING) {
+                    HostingTab(vm, hosting)
+                } else if (st == null) {
                     GlassCard(Modifier.fillMaxWidth()) {
                         Text(
                             if (s.loading) "Menghubungkan ke server..." else "Belum ada data dari server",
@@ -132,7 +140,7 @@ private fun Header(s: UiState) {
             Text(
                 "Maysee",
                 color = Color.White,
-                fontSize = 32.sp,
+                fontSize = 34.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
@@ -345,25 +353,30 @@ private fun ServerTab(st: ServerStatus) {
     }
 }
 
-// ---------- Komponen ----------
+// ---------- Komponen layar ----------
 
 @Composable
 private fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
     val items = listOf(
         "Dashboard" to Icons.Filled.Home,
         "Tunnel" to Icons.Filled.Share,
+        "Hosting" to Icons.Filled.Settings,
         "Server" to Icons.Filled.Info,
     )
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(32.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 12.dp)
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.14f))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.10f))
+                )
+            )
             .border(
                 1.dp,
-                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.08f))),
+                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.08f))),
                 shape,
             )
             .padding(6.dp),
@@ -373,8 +386,8 @@ private fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
             Column(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(if (sel) Color.White.copy(alpha = 0.22f) else Color.Transparent)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(if (sel) Color.White.copy(alpha = 0.24f) else Color.Transparent)
                     .clickable { onSelect(i) }
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -415,77 +428,7 @@ private fun Gauge(label: String, percent: Double, center: String, caption: Strin
     }
 }
 
-@Composable
-private fun KeyValue(key: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-        Text(key, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Text(value, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-@Composable
-private fun Dot(on: Boolean) {
-    Box(
-        Modifier
-            .size(10.dp)
-            .background(if (on) Mint else Coral, CircleShape)
-    )
-}
-
-@Composable
-private fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(28.dp)
-    Column(
-        modifier
-            .clip(shape)
-            .background(Color.White.copy(alpha = 0.14f))
-            .border(
-                1.dp,
-                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.08f))),
-                shape,
-            )
-            .padding(20.dp),
-        content = content,
-    )
-}
-
-@Composable
-private fun RowScope.GlassButton(
-    label: String,
-    icon: ImageVector,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier
-            .weight(1f)
-            .height(76.dp),
-        shape = RoundedCornerShape(22.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.White.copy(alpha = 0.16f),
-            contentColor = Color.White,
-            disabledContainerColor = Color.White.copy(alpha = 0.06f),
-            disabledContentColor = Color.White.copy(alpha = 0.4f),
-        ),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
-        contentPadding = PaddingValues(4.dp),
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, contentDescription = label)
-            Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
 // ---------- Helper ----------
-
-private fun levelColor(percent: Double): Color = when {
-    percent >= 85 -> Coral
-    percent >= 60 -> Amber
-    else -> Mint
-}
 
 private fun serviceLabel(name: String): String = when (name) {
     "cloudflared" -> "Cloudflared (tunnel)"

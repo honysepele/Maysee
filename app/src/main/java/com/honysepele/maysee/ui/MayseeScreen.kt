@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -20,16 +19,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,14 +46,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.honysepele.maysee.ApiClient
+import com.honysepele.maysee.HostingState
 import com.honysepele.maysee.MayseeViewModel
 import com.honysepele.maysee.ServerStatus
 import com.honysepele.maysee.UiState
-import com.honysepele.maysee.ui.VpnGatewayCard
 
 private const val TAB_HOSTING = 2
 private const val TAB_SETTINGS = 4
@@ -73,6 +70,21 @@ fun MayseeScreen(vm: MayseeViewModel = viewModel()) {
         if (tab == TAB_HOSTING) vm.loadHosting()
     }
 
+    if (s.booting) {
+        BootScreen(s, onRetry = vm::retry, onUseTunnel = vm::useTunnel)
+    } else {
+        MainContent(vm, s, hosting, tab) { tab = it }
+    }
+}
+
+@Composable
+private fun MainContent(
+    vm: MayseeViewModel,
+    s: UiState,
+    hosting: HostingState,
+    tab: Int,
+    onTab: (Int) -> Unit,
+) {
     Box(
         Modifier
             .fillMaxSize()
@@ -113,33 +125,27 @@ fun MayseeScreen(vm: MayseeViewModel = viewModel()) {
             ) {
                 Header(s)
                 val st = s.status
-                if (tab == TAB_HOSTING) {
-                    HostingTab(vm, hosting)
-                } else if (tab == TAB_SETTINGS) {
-                    SettingsTab(vm)
-                } else if (st == null) {
-                    GlassCard(Modifier.fillMaxWidth()) {
-                        Text(
-                            if (s.loading) "Menghubungkan ke server..." else "Belum ada data dari server",
-                            color = Color.White,
-                        )
+                when {
+                    tab == TAB_HOSTING -> HostingTab(vm, hosting)
+                    tab == TAB_SETTINGS -> SettingsTab(vm)
+                    st == null -> GlassCard(Modifier.fillMaxWidth()) {
+                        Text("Belum ada data dari server", color = Color.White)
                     }
-                } else {
-                    when (tab) {
-                        0 -> DashboardTab(st, s, vm)
-                        1 -> TunnelTab(st)
-                        else -> ServerTab(st)
-                    }
+                    tab == 0 -> DashboardTab(st, vm)
+                    tab == 1 -> TunnelTab(st, s)
+                    else -> ServerTab(st, s)
                 }
             }
-            TabBar(tab) { tab = it }
+            TabBar(tab, onTab)
         }
     }
 }
 
+// ---------- Header ----------
+
 @Composable
 private fun Header(s: UiState) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Maysee",
@@ -148,29 +154,45 @@ private fun Header(s: UiState) {
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
-            if (s.loading) {
-                CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-            } else {
-                Dot(s.error == null && s.status != null)
-            }
+            StatusPill(s)
         }
-        s.error?.let {
-            GlassCard(Modifier.fillMaxWidth()) {
-                Text(it, color = Coral, fontSize = 13.sp)
-            }
+        val note = s.error ?: s.message
+        if (note != null) {
+            Text(
+                note,
+                color = if (s.error != null) Coral else Color.White.copy(alpha = 0.8f),
+                fontSize = 12.sp,
+            )
         }
-        s.message?.let {
-            GlassCard(Modifier.fillMaxWidth()) {
-                Text(it, color = Color.White, fontSize = 13.sp)
-            }
-        }
+    }
+}
+
+@Composable
+private fun StatusPill(s: UiState) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        Modifier
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.14f))
+            .border(1.dp, Color.White.copy(alpha = 0.25f), shape)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Dot(s.connected)
+        Text(
+            if (s.connected) "${s.mode} · ${s.latencyMs} ms" else "OFFLINE",
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 8.dp),
+        )
     }
 }
 
 // ---------- Dashboard ----------
 
 @Composable
-private fun DashboardTab(st: ServerStatus, s: UiState, vm: MayseeViewModel) {
+private fun DashboardTab(st: ServerStatus, vm: MayseeViewModel) {
     GlassCard(Modifier.fillMaxWidth()) {
         Text(st.hostname, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text(
@@ -179,19 +201,6 @@ private fun DashboardTab(st: ServerStatus, s: UiState, vm: MayseeViewModel) {
             fontSize = 13.sp,
             modifier = Modifier.padding(top = 2.dp),
         )
-    }
-    GlassCard(Modifier.fillMaxWidth()) {
-        Text("Koneksi internet server", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        val uplinkLabel = when (st.uplinkType) {
-            "wifi" -> "Wi-Fi"
-            "cellular" -> "Data seluler"
-            "ethernet" -> "Ethernet"
-            else -> "Belum terdeteksi"
-        }
-        KeyValue("Jalur aktif", "$uplinkLabel • ${st.uplinkInterface}")
-        KeyValue("Mode tunnel", if (st.tunnelMode == "cloudflare_http") "Cloudflare HTTP/API" else st.tunnelMode)
-        KeyValue("Internet gateway", if (st.internetGateway) "Aktif" else "Belum aktif")
-        Text(st.tunnelNote, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -214,35 +223,19 @@ private fun DashboardTab(st: ServerStatus, s: UiState, vm: MayseeViewModel) {
     }
 
     GlassCard(Modifier.fillMaxWidth()) {
-        Text("Memori", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
-        KeyValue("Terpakai", "${st.ram.usedMb} MB")
-        KeyValue("Tersedia", "${st.ram.availMb} MB")
-        KeyValue("Bebas", "${st.ram.freeMb} MB")
-    }
-
-    GlassCard(Modifier.fillMaxWidth()) {
-        Text("Disk", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
-        if (st.disk.available) {
-            val p = (st.disk.percent / 100.0).coerceIn(0.0, 1.0).toFloat()
-            LinearProgressIndicator(
-                progress = { p },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 10.dp)
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-                color = levelColor(st.disk.percent),
-                trackColor = Color.White.copy(alpha = 0.15f),
-            )
-            KeyValue("Terpakai", "${st.disk.usedMb} / ${st.disk.totalMb} MB")
-        } else {
-            Text(
-                "Server belum melaporkan data disk",
-                color = Color.White,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(top = 6.dp),
-            )
+        KeyValue(
+            "Disk",
+            if (st.disk.available) "${st.disk.usedMb} / ${st.disk.totalMb} MB" else "Tidak dilaporkan",
+        )
+        KeyValue("Uptime", uptimeText(st.uptimeS))
+        val uplink = when (st.uplinkType) {
+            "wifi" -> "Wi-Fi"
+            "cellular" -> "Data seluler"
+            "ethernet" -> "Ethernet"
+            else -> "Belum terdeteksi"
         }
+        KeyValue("Jalur internet", "$uplink • ${st.uplinkInterface}")
+        KeyValue("Gateway internet", if (st.internetGateway) "Aktif" else "Belum aktif")
     }
 
     GlassCard(Modifier.fillMaxWidth()) {
@@ -267,20 +260,13 @@ private fun DashboardTab(st: ServerStatus, s: UiState, vm: MayseeViewModel) {
         }
     }
 
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        GlassButton("Refresh", Icons.Filled.Refresh, !s.loading) { vm.refresh() }
-    }
-    Text(
-        "Start/stop proses server dilakukan dari panel Termux atau layanan systemd di VPS.",
-        color = Color.White.copy(alpha = 0.65f),
-        fontSize = 12.sp,
-    )
+    GlassTextButton("Muat ulang") { vm.refresh() }
 }
 
 // ---------- Tunnel ----------
 
 @Composable
-private fun TunnelTab(st: ServerStatus) {
+private fun TunnelTab(st: ServerStatus, s: UiState) {
     val clipboard = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
     val cfUp = st.services.firstOrNull { it.first == "cloudflared" }?.second ?: false
@@ -308,14 +294,6 @@ private fun TunnelTab(st: ServerStatus) {
             fontSize = 15.sp,
             modifier = Modifier.padding(top = 14.dp),
         )
-        if (st.tunnelUrl.isNotBlank() && !cfUp) {
-            Text(
-                "URL di atas adalah yang terakhir dilaporkan server, mungkin sudah tidak aktif.",
-                color = Color.White.copy(alpha = 0.6f),
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
         if (st.tunnelUrl.isNotBlank()) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 14.dp),
@@ -332,44 +310,88 @@ private fun TunnelTab(st: ServerStatus) {
     }
 
     GlassCard(Modifier.fillMaxWidth()) {
-        Text("Web lokal", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
-        Text(
-            st.webLocal.ifBlank { "-" },
-            color = Color.White,
-            modifier = Modifier.padding(top = 6.dp),
-        )
+        Text("Akses luar jaringan", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+        val (label, color) = when (s.tunnelReady) {
+            true -> "Siap, API terjangkau lewat tunnel" to Mint
+            false -> "Belum, tunnel tidak meneruskan API" to Coral
+            null -> "Belum diuji" to Color.White
+        }
+        Text(label, color = color, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+        if (s.tunnelReady == false) {
+            Text(
+                "cloudflared tunnel --url http://127.0.0.1:9090",
+                color = Color.White.copy(alpha = 0.75f),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
     }
 }
 
 // ---------- Server ----------
 
 @Composable
-private fun ServerTab(st: ServerStatus) {
+private fun ServerTab(st: ServerStatus, s: UiState) {
     val clipboard = LocalClipboardManager.current
+    val cfg = ApiClient.currentConfig()
 
     GlassCard(Modifier.fillMaxWidth()) {
-        Text("Info server", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+        Text("Server", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
         KeyValue("Hostname", st.hostname)
         KeyValue("User", st.user)
         KeyValue("LAN IP", st.lanIp)
         KeyValue("Web lokal", st.webLocal.ifBlank { "-" })
-        KeyValue("Uptime", uptimeText(st.uptimeS))
     }
 
     GlassCard(Modifier.fillMaxWidth()) {
-        Text("Akses SSH", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+        Text("Koneksi", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+        KeyValue("Jalur aktif", if (s.connected) "${s.mode} · ${s.latencyMs} ms" else "Offline")
+        KeyValue("Alamat", cfg.base)
+        KeyValue("Header", cfg.header)
         Text(
-            st.ssh.ifBlank { "-" },
-            color = Color.White,
-            modifier = Modifier.padding(top = 8.dp),
+            "Token",
+            color = Color.White.copy(alpha = 0.7f),
+            fontSize = 14.sp,
+            modifier = Modifier.padding(top = 10.dp),
         )
-        if (st.ssh.isNotBlank()) {
+        Text(
+            cfg.token.ifBlank { "(kosong)" },
+            color = Color.White,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        if (cfg.token.isNotBlank()) {
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                GlassButton("Salin token", Icons.Filled.Share, true) {
+                    clipboard.setText(AnnotatedString(cfg.token))
+                }
+            }
+        }
+    }
+
+    if (st.ssh.isNotBlank()) {
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text("SSH", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+            Text(
+                st.ssh,
+                color = Color.White,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 8.dp),
+            )
             Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
                 GlassButton("Salin perintah", Icons.Filled.Share, true) {
                     clipboard.setText(AnnotatedString(st.ssh))
                 }
             }
         }
+    }
+
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text("Log koneksi", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+        Column(Modifier.padding(top = 8.dp)) { LogLines(s.log) }
     }
 }
 
@@ -459,7 +481,7 @@ private fun serviceLabel(name: String): String = when (name) {
     else -> name
 }
 
-/** Server saat ini mengirim uptime_s berupa timestamp epoch (bukan durasi), jadi nilai tak masuk akal ditolak. */
+/** Server mengirim uptime_s berupa timestamp epoch (bukan durasi), jadi nilai tak masuk akal ditolak. */
 private fun uptimeText(sec: Long): String {
     if (sec <= 0 || sec > 315_360_000L) return "Tidak tersedia"
     val d = sec / 86_400

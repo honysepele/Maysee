@@ -1,5 +1,6 @@
 package com.honysepele.maysee
 
+import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -14,7 +15,39 @@ import java.util.concurrent.TimeUnit
  * Semua nilai koneksi (API_BASE, API_TOKEN, API_HEADER) berasal dari BuildConfig,
  * yang diisi saat build dari GitHub Secrets atau local.properties.
  */
+data class ApiConnectionConfig(val base: String, val token: String, val header: String)
+
 object ApiClient {
+    @Volatile private var apiBase: String = apiBase
+    @Volatile private var apiToken: String = apiToken
+    @Volatile private var apiHeader: String = apiHeader.ifBlank { "X-Token" }
+
+    fun initialize(context: Context) {
+        val prefs = context.applicationContext.getSharedPreferences("maysee_connection", Context.MODE_PRIVATE)
+        apiBase = prefs.getString("api_base", null) ?: apiBase
+        apiToken = prefs.getString("api_token", null) ?: apiToken
+        apiHeader = prefs.getString("api_header", null) ?: apiHeader.ifBlank { "X-Token" }
+    }
+
+    fun currentConfig(): ApiConnectionConfig = ApiConnectionConfig(apiBase, apiToken, apiHeader)
+
+    fun saveConfig(context: Context, base: String, token: String, header: String = "X-Token") {
+        val cleanBase = base.trim().trimEnd('/')
+        val cleanHeader = header.trim().ifBlank { "X-Token" }
+        require(cleanBase.isNotBlank()) { "Alamat API wajib diisi" }
+        require(token.trim().isNotBlank()) { "Token API wajib diisi" }
+        require(cleanHeader.matches(Regex("^[A-Za-z0-9-]{1,64}$"))) { "Nama header tidak valid" }
+        context.applicationContext.getSharedPreferences("maysee_connection", Context.MODE_PRIVATE)
+            .edit()
+            .putString("api_base", cleanBase)
+            .putString("api_token", token.trim())
+            .putString("api_header", cleanHeader)
+            .apply()
+        apiBase = cleanBase
+        apiToken = token.trim()
+        apiHeader = cleanHeader
+    }
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
@@ -42,7 +75,7 @@ object ApiClient {
     /** Buang spasi/baris baru, dan awalan "X-Token:" kalau ikut tertempel di secret. */
     private fun cleanToken(raw: String): String {
         var t = raw.trim()
-        val prefix = BuildConfig.API_HEADER.trim() + ":"
+        val prefix = apiHeader.trim() + ":"
         if (t.startsWith(prefix, ignoreCase = true)) t = t.substring(prefix.length).trim()
         return t
     }
@@ -52,30 +85,30 @@ object ApiClient {
      * Isi token tidak ditampilkan, hanya panjangnya.
      */
     fun diagnostics(): String {
-        val token = cleanToken(BuildConfig.API_TOKEN)
+        val token = cleanToken(apiToken)
         val warnings = buildList {
-            if (BuildConfig.API_BASE.isBlank()) add("API_BASE kosong (secret belum terbaca saat build)")
+            if (apiBase.isBlank()) add("API_BASE kosong (secret belum terbaca saat build)")
             if (token.isBlank()) add("API_TOKEN kosong (secret belum terbaca saat build)")
             if (token.contains("sensor", ignoreCase = true)) add("token masih berisi kata 'sensor'")
             if (token.any { it.isWhitespace() }) add("token mengandung spasi")
-            if (BuildConfig.API_BASE.isNotBlank() && !BuildConfig.API_BASE.contains(":9090")) {
+            if (apiBase.isNotBlank() && !apiBase.contains(":9090")) {
                 add("API_BASE tidak memuat port 9090")
             }
         }
         return buildString {
-            append("Server: ${normalizeBase(BuildConfig.API_BASE)}")
-            append("\nHeader: ${BuildConfig.API_HEADER.trim()} | Panjang token: ${token.length}")
+            append("Server: ${normalizeBase(apiBase)}")
+            append("\nHeader: ${apiHeader.trim()} | Panjang token: ${token.length}")
             if (warnings.isNotEmpty()) append("\nPeriksa: ${warnings.joinToString("; ")}")
         }
     }
 
     private fun request(path: String): Request.Builder {
-        require(BuildConfig.API_BASE.isNotBlank()) { "API_BASE belum diatur" }
-        val token = cleanToken(BuildConfig.API_TOKEN)
+        require(apiBase.isNotBlank()) { "API_BASE belum diatur" }
+        val token = cleanToken(apiToken)
         require(token.isNotBlank()) { "API_TOKEN belum diatur" }
         return Request.Builder()
-            .url("${normalizeBase(BuildConfig.API_BASE)}/$path")
-            .header(BuildConfig.API_HEADER.trim(), token)
+            .url("${normalizeBase(apiBase)}/$path")
+            .header(apiHeader.trim(), token)
     }
 
     /** optional = true: 404/501 dianggap fitur belum aktif di server. */

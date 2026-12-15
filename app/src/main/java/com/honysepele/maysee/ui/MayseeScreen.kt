@@ -254,10 +254,13 @@ private fun DashboardTab(st: ServerStatus, s: UiState, vm: MayseeViewModel) {
     }
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        GlassButton("Start", Icons.Filled.PlayArrow, !s.loading) { vm.command("start") }
-        GlassButton("Stop", Icons.Filled.Close, !s.loading) { vm.command("stop") }
-        GlassButton("Restart", Icons.Filled.Refresh, !s.loading) { vm.command("restart") }
+        GlassButton("Refresh", Icons.Filled.Refresh, !s.loading) { vm.refresh() }
     }
+    Text(
+        "Start/stop proses server dilakukan dari panel Termux atau layanan systemd di VPS.",
+        color = Color.White.copy(alpha = 0.65f),
+        fontSize = 12.sp,
+    )
 }
 
 // ---------- Tunnel ----------

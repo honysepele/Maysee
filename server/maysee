@@ -81,6 +81,9 @@ case "${1:-server}" in
    # Start from new log entries only; do not replay old requests from previous sessions.
    tail -n 0 -F "$API_LOG" "$TUNNEL_LOG" 2>/dev/null | grep --line-buffered -vi '401 unauthorized\|HTTP/1.1" 401'
    ;;
+ update)
+   bash ./update.sh
+   ;;
  status)
    clear_screen
    banner

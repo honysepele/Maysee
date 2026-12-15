@@ -39,10 +39,10 @@ else
   COMMAND_DIR="$HOME/.local/bin"
   mkdir -p "$COMMAND_DIR"
 fi
-cat > "$COMMAND_DIR/maysee" <<EOF
-#!/usr/bin/env bash
-exec bash "$SERVER_DIR/maysee" "\$@"
-EOF
+{
+  printf '%s\n' '#!/usr/bin/env bash'
+  printf 'exec bash "%s/maysee" "$@"\n' "$SERVER_DIR"
+} > "$COMMAND_DIR/maysee"
 chmod 755 "$COMMAND_DIR/maysee"
 
 echo "[OK] Maysee diperbarui • versi $(git rev-parse --short HEAD)"

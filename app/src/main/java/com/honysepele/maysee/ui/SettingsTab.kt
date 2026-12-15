@@ -36,118 +36,76 @@ internal fun SettingsTab(vm: MayseeViewModel) {
     var header by rememberSaveable { mutableStateOf(saved.header) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var connecting by rememberSaveable { mutableStateOf(false) }
-    var serverFound by rememberSaveable { mutableStateOf(false) }
-    var verified by rememberSaveable { mutableStateOf(false) }
+    var connected by rememberSaveable { mutableStateOf(false) }
 
     GlassCard(Modifier.fillMaxWidth()) {
-        SectionTitle("Sambungan server", "Langkah 1 — masukkan alamat server lalu tekan Sambungkan.")
+        SectionTitle("Sambungan server", "Cukup isi alamat server lalu tekan Sambungkan.")
         SettingsField(base, {
             base = it
-            serverFound = false
-            verified = false
+            connected = false
         }, "Alamat server (URL / IP)", KeyboardType.Uri)
         Text(
-            "HP server yang sama: http://127.0.0.1:9090\nHP lain satu Wi-Fi: http://IP-LAN:9090\nDari luar jaringan: gunakan URL HTTPS tunnel atau VPS.",
-            color = Color.White.copy(alpha = 0.72f),
+            "HP yang sama: http://127.0.0.1:9090\nHP lain satu Wi-Fi: http://IP-LAN:9090\nDari jaringan lain: URL HTTPS Cloudflare yang ditampilkan di Termux.",
+            color = Color.White.copy(alpha = 0.75f),
             fontSize = 12.sp,
             modifier = Modifier.padding(top = 10.dp),
         )
         GlassTextButton(
-            label = if (connecting) "Memeriksa server..." else "1. Sambungkan ke server",
+            label = if (connecting) "Menghubungkan..." else "Sambungkan & simpan",
             modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
             enabled = base.isNotBlank() && !connecting,
         ) {
             scope.launch {
                 connecting = true
                 message = null
-                verified = false
+                connected = false
                 try {
                     ApiClient.saveConfig(context, base, token, header)
                     ApiClient.status()
-                    serverFound = true
-                    message = "Server ditemukan dan merespons. Lanjutkan dengan token sambungan."
+                    connected = true
+                    message = "BERHASIL: server terbaca. Dashboard dapat memantau server."
                     vm.refresh()
                 } catch (e: Exception) {
-                    serverFound = false
-                    message = "Belum tersambung: ${e.message ?: "server tidak merespons"}"
+                    message = "Belum tersambung: ${e.message ?: "periksa URL dan koneksi internet"}"
                 } finally {
                     connecting = false
                 }
             }
         }
         Text(
-            if (serverFound) "● Server terjangkau" else "○ Server belum diverifikasi",
-            color = if (serverFound) Mint else Color.White.copy(alpha = 0.7f),
+            if (connected) "● SERVER TERHUBUNG" else "○ Menunggu sambungan",
+            color = if (connected) Mint else Color.White.copy(alpha = 0.75f),
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 12.dp),
         )
-        SectionTitle("Token sambungan", "Langkah 2 — masukkan token dari file server/.env.")
-        SettingsField(token, {
-            token = it
-            verified = false
-        }, "API Token", KeyboardType.Password, secret = true)
-        SettingsField(header, { header = it; verified = false }, "Nama header (default X-Token)")
-        GlassTextButton(
-            label = if (connecting) "Memverifikasi..." else "2. Verifikasi token",
-            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-            enabled = serverFound && token.isNotBlank() && !connecting,
-        ) {
-            scope.launch {
-                connecting = true
-                message = null
-                try {
-                    ApiClient.saveConfig(context, base, token, header)
-                    message = ApiClient.verifyToken()
-                    verified = true
-                    vm.refresh()
-                } catch (e: Exception) {
-                    verified = false
-                    message = "Token gagal diverifikasi: ${e.message ?: "periksa token dan header"}"
-                } finally {
-                    connecting = false
-                }
-            }
+        message?.let {
+            Text(it, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
         }
-        Text(
-            if (verified) "● Terhubung penuh — token valid" else "○ Menunggu verifikasi token",
-            color = if (verified) Mint else Color.White.copy(alpha = 0.7f),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(top = 10.dp),
-        )
+    }
+
+    GlassCard(Modifier.fillMaxWidth()) {
+        SectionTitle("Token admin (opsional)", "Dashboard pemantauan tidak memerlukan token. Token hanya untuk fitur API yang dilindungi.")
+        SettingsField(token, { token = it }, "API Token", KeyboardType.Password, secret = true)
+        SettingsField(header, { header = it }, "Nama header (default X-Token)")
         GlassTextButton(
-            label = "Simpan pengaturan",
+            label = "Simpan token admin",
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            enabled = base.isNotBlank() && !connecting,
+            enabled = !connecting,
         ) {
             try {
                 ApiClient.saveConfig(context, base, token, header)
-                message = "Pengaturan sambungan disimpan di perangkat."
-                vm.refresh()
+                message = "Token admin disimpan di perangkat."
             } catch (e: Exception) {
-                message = e.message ?: "Gagal menyimpan konfigurasi"
+                message = e.message ?: "Gagal menyimpan token"
             }
         }
-        message?.let {
-            Text(it, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
-        }
     }
 
     GlassCard(Modifier.fillMaxWidth()) {
-        SectionTitle("Akses internet / tunnel")
+        SectionTitle("Akses dari luar jaringan")
         Text(
-            "Untuk akses dari luar Wi-Fi, server harus menjalankan Cloudflare Tunnel atau berada di VPS. URL HTTPS tunnel ditampilkan di dashboard server; salin URL itu ke kolom Alamat server. Quick Tunnel dapat berubah setiap server dimulai ulang. Tunnel hanya menyediakan jalur koneksi jarak jauh — bukan internet gratis dan tidak menghapus pemakaian kuota operator.",
-            color = Color.White.copy(alpha = 0.75f),
-            fontSize = 13.sp,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-    }
-
-    GlassCard(Modifier.fillMaxWidth()) {
-        SectionTitle("Keamanan")
-        Text(
-            "Token disimpan lokal pada perangkat ini. Jangan bagikan token atau memasukkannya ke repositori publik. Jika token pernah terlihat di screenshot, ganti token pada server.",
+            "Maysee Server membuat URL HTTPS melalui Cloudflare Tunnel. Salin URL yang ditampilkan setelah mengetik maysee di HP server, lalu tempel sekali di kolom Alamat server. Jika Quick Tunnel dimulai ulang, URL gratisnya dapat berubah dan perlu diperbarui. Tunnel tetap memakai koneksi internet dan kuota data.",
             color = Color.White.copy(alpha = 0.75f),
             fontSize = 13.sp,
             modifier = Modifier.padding(top = 8.dp),

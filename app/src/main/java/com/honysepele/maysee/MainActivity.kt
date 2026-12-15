@@ -1,6 +1,7 @@
 package com.honysepele.maysee
 
 import android.os.Bundle
+import android.content.Intent
 import android.os.Build
 import android.content.pm.PackageManager
 import androidx.core.app.ActivityCompat
@@ -17,6 +18,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         ApiClient.initialize(applicationContext)
         ServerMonitorWorker.schedule(applicationContext)
+        val monitorIntent = Intent(this, LiveServerMonitorService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(monitorIntent)
+        else startService(monitorIntent)
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7311)

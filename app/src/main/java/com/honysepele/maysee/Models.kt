@@ -22,6 +22,11 @@ data class ServerStatus(
     val tunnelUrl: String,
     val webLocal: String,
     val uptimeS: Long,
+    val uplinkType: String,
+    val uplinkInterface: String,
+    val internetGateway: Boolean,
+    val tunnelMode: String,
+    val tunnelNote: String,
 )
 
 /** Parse respons GET /api/status. Nilai angka bisa berupa string ("0.0"), org.json menanganinya. */
@@ -31,6 +36,7 @@ fun parseStatus(json: String): ServerStatus {
     val disk = o.optJSONObject("disk") ?: JSONObject()
     val net = o.optJSONObject("net") ?: JSONObject()
     val svc = o.optJSONObject("services") ?: JSONObject()
+    val uplink = o.optJSONObject("uplink") ?: JSONObject()
 
     val services = svc.keys().asSequence().toList().sorted().map { it to svc.optBoolean(it) }
 
@@ -56,5 +62,10 @@ fun parseStatus(json: String): ServerStatus {
         tunnelUrl = o.optString("tunnel_url"),
         webLocal = o.optString("web_local"),
         uptimeS = o.optLong("uptime_s"),
+        uplinkType = uplink.optString("type", "unknown"),
+        uplinkInterface = uplink.optString("interface", "-"),
+        internetGateway = o.optBoolean("internet_gateway", false),
+        tunnelMode = o.optString("tunnel_mode", "unknown"),
+        tunnelNote = o.optString("tunnel_note", "Status gateway belum tersedia."),
     )
 }

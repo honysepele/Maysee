@@ -136,3 +136,46 @@ sudo journalctl -u maysee -f
 curl http://127.0.0.1:9090/health
 curl -H "X-Token: TOKEN_ANDA" http://127.0.0.1:9090/api/status
 ```
+
+
+## Akses proxy jarak jauh melalui Cloudflare Access TCP
+
+Mode ini menambah jalur TCP jarak jauh untuk proxy SOCKS5. Ini **bukan VPN penuh**:
+hanya aplikasi klien yang mendukung SOCKS5 yang dapat memakai koneksi tersebut.
+Cloudflare Access TCP juga memerlukan klien menjalankan `cloudflared` dan
+menyelesaikan autentikasi Access. Perangkat klien tetap harus mempunyai jalur
+internet awal yang diizinkan operator untuk mencapai Cloudflare.
+
+### Konfigurasi satu kali di Cloudflare
+
+1. Buat **Named Tunnel** pada akun Cloudflare dan salin token tunnel.
+2. Di hostname public-hostname tunnel, buat hostname khusus, misalnya
+   `proxy.domain-anda.com`, dengan service type **TCP** dan URL
+   `tcp://127.0.0.1:1080`.
+3. Lindungi hostname itu dengan aplikasi **Cloudflare Access** dan policy yang
+   hanya mengizinkan identitas Anda. Jangan publikasikan TCP proxy tanpa Access.
+4. Simpan token tunnel di `server/.env` sebagai
+   `MAYSEE_CF_TUNNEL_TOKEN=TOKEN_NAMED_TUNNEL`. Jangan kirim atau commit token.
+5. Jalankan ulang `./run-all.sh`. Jika token tersedia, server memakai named
+   tunnel; tanpa token, Quick Tunnel lama tetap hanya untuk HTTP/API.
+
+### Hubungkan perangkat klien
+
+Pasang `cloudflared` pada perangkat klien yang mendukungnya, lalu jalankan:
+
+```bash
+bash server/vpn/connect-cloudflare-proxy.sh proxy.domain-anda.com
+```
+
+Selesaikan login Cloudflare Access jika diminta. Atur aplikasi yang mendukung
+SOCKS5 ke host `127.0.0.1`, port `1081`, username `maysee`, dan password
+sesuai `MAYSEE_PROXY_PASSWORD` atau `API_TOKEN` server. Port lokal dapat
+diubah dengan argumen kedua. Biarkan proses tunnel klien tetap berjalan.
+
+**Batasan penting:** mode ini meneruskan TCP aplikasi melalui SOCKS5, bukan semua
+trafik HP, bukan UDP, dan tidak menyediakan DNS leak protection. Untuk internet
+seluruh perangkat dibutuhkan klien VPN berbasis `VpnService` dan gateway yang
+dapat melakukan routing/NAT. Android 7 server tanpa root tidak dapat melakukan
+routing/NAT kernel dari Termux. Tidak ada mekanisme yang dapat membuat klien
+menghubungi server ketika klien benar-benar tidak memiliki koneksi data apa pun;
+akses gratis hanya mungkin bila operator menyediakan koneksi zero-rated/whitelist.

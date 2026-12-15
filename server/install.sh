@@ -15,8 +15,9 @@ if command -v pkg >/dev/null 2>&1; then
   PYTHON=python
 elif command -v apt-get >/dev/null 2>&1; then
   echo "[+] Ubuntu/Debian terdeteksi"
-  sudo apt-get update
-  sudo apt-get install -y python3 python3-venv python3-pip git curl
+  if [ "$(id -u)" -eq 0 ]; then SUDO=""; else SUDO="sudo"; fi
+  $SUDO apt-get update
+  $SUDO apt-get install -y python3 python3-venv python3-pip git curl
   PYTHON=python3
 else
   echo "[!] Sistem tidak didukung. Butuh Termux atau Ubuntu/Debian."
@@ -47,7 +48,7 @@ chmod 600 .env
 if command -v systemctl >/dev/null 2>&1 && [ "$(uname -s)" = "Linux" ] && command -v apt-get >/dev/null 2>&1; then
   SERVICE_USER="$(id -un)"
   SERVICE_DIR="$(pwd)"
-  sudo tee /etc/systemd/system/maysee.service >/dev/null <<EOF
+  $SUDO tee /etc/systemd/system/maysee.service >/dev/null <<EOF
 [Unit]
 Description=Maysee Server API
 After=network-online.target
@@ -67,8 +68,8 @@ PrivateTmp=true
 [Install]
 WantedBy=multi-user.target
 EOF
-  sudo systemctl daemon-reload
-  sudo systemctl enable maysee
+  $SUDO systemctl daemon-reload
+  $SUDO systemctl enable maysee
   echo "[+] Layanan systemd dibuat dan diaktifkan (maysee)"
   echo "    Jalankan: sudo systemctl start maysee"
 fi

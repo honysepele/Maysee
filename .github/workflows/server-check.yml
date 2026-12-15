@@ -1,0 +1,42 @@
+name: Maysee Server Check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - ".github/workflows/server-check.yml"
+  pull_request:
+    paths:
+      - "server/**"
+      - ".github/workflows/server-check.yml"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check shell scripts
+        run: |
+          for f in server/*.sh; do bash -n "$f"; done
+      - name: Install Python dependencies
+        run: python -m pip install -r server/requirements.txt
+      - name: Compile Python
+        run: python -m py_compile server/agent.py
+      - name: Smoke test API and static hosting
+        working-directory: server
+        env:
+          API_TOKEN: ci-test-token
+        run: |
+          python - <<'PY'
+          import agent
+          client = agent.app.test_client()
+          assert client.get("/health").status_code == 200
+          assert client.get("/").status_code == 200
+          assert client.get("/api/status").status_code == 401
+          assert client.get("/api/status", headers={"X-Token": "ci-test-token"}).status_code == 200
+          print("Maysee API and static website smoke tests passed")
+          PY

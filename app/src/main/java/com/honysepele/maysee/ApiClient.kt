@@ -219,8 +219,7 @@ object ApiClient {
     // ---- Hosting & domain custom (lihat API.md) ----
 
     suspend fun domains(): List<DomainItem> = withContext(Dispatchers.IO) {
-        // Public read-only listing; admin token is only required for mutations.
-        parseDomains(execute(request("api/domains", authenticated = false).get().build(), optional = true))
+        parseDomains(execute(request("api/domains").get().build(), optional = true))
     }
 
     suspend fun addDomain(domain: String, target: String) {

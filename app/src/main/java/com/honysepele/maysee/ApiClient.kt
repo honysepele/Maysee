@@ -77,7 +77,6 @@ object ApiClient {
         require(config.port in 1..65535) { "Port proxy tidak valid" }
         val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(config.host.trim(), config.port))
         synchronized(SOCKS_AUTH_LOCK) {
-            val previous = Authenticator.getDefault()
             Authenticator.setDefault(object : Authenticator() {
                 override fun getPasswordAuthentication(): PasswordAuthentication? {
                     return if (requestorType == RequestorType.PROXY &&
@@ -100,7 +99,7 @@ object ApiClient {
                     "Internet melalui Maysee aktif. IP keluar: $ip"
                 }
             } finally {
-                Authenticator.setDefault(previous)
+                Authenticator.setDefault(null)
             }
         }
     }

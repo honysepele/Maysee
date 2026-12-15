@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import com.honysepele.maysee.ui.Mint
-import com.honysepele.maysee.ui.Coral
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
@@ -109,7 +107,7 @@ internal fun VpnGatewayCard() {
         Text("Maysee VPN Gateway", fontWeight = FontWeight.SemiBold)
         Text(
             if (connected) "Status: TERHUBUNG" else "Status: BELUM TERHUBUNG",
-            color = if (connected) Mint else Coral,
+            color = if (connected) Color(0xFF74E3C1) else Color(0xFFFF8A8A),
         )
         OutlinedTextField(
             value = profile,

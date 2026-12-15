@@ -399,3 +399,6 @@ def named_site_files(site_name, site_path):
     return send_from_directory(str(site_dir), str(candidate.relative_to(site_dir)))
 
 
+if __name__ == "__main__":
+    # Run one stable Flask process; the launcher verifies this PID via /health.
+    app.run(host=HOST, port=PORT, debug=False, use_reloader=False, threaded=True)

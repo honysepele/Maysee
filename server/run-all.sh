@@ -117,14 +117,14 @@ if command -v cloudflared >/dev/null 2>&1; then
       sleep 1
     done
     if [ -n "$PUBLIC_URL" ]; then
-      printf '%b\\n' "${green}[OK] URL publik API: $PUBLIC_URL$reset"
+      printf '%b\n' "${green}[OK] URL publik API: $PUBLIC_URL$reset"
       echo "$PUBLIC_URL" > data/public-url.txt
     else
-      printf '%b\\n' "${yellow}[WARN] Tunnel belum memberi URL. Periksa log: $TUNNEL_LOG$reset"
+      printf '%b\n' "${yellow}[WARN] Tunnel belum memberi URL. Periksa log: $TUNNEL_LOG$reset"
     fi
   fi
 else
-  printf '%b\\n' "${yellow}[WARN] cloudflared belum terpasang; API lokal tetap aktif.$reset"
+  printf '%b\n' "${yellow}[WARN] cloudflared belum terpasang; API lokal tetap aktif.$reset"
   echo "Pasang cloudflared dari dokumentasi resmi Cloudflare, lalu jalankan ulang ./run-all.sh"
 fi
 

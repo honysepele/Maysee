@@ -37,14 +37,19 @@ if [ ! -x .venv/bin/python ]; then
 fi
 
 PORT="${MAYSEE_PORT:-9090}"
+# Restart API on each one-command launch so updated code/config is actually loaded.
 if alive "$PID_FILE"; then
-  echo "[i] API sudah berjalan (PID $(cat "$PID_FILE"))"
-else
-  rm -f "$PID_FILE"
-  nohup .venv/bin/python agent.py >> "$API_LOG" 2>&1 &
-  echo $! > "$PID_FILE"
-  echo "[+] Memulai API..."
+  OLD_PID="$(cat "$PID_FILE")"
+  kill "$OLD_PID" 2>/dev/null || true
+  for _ in $(seq 1 10); do
+    kill -0 "$OLD_PID" 2>/dev/null || break
+    sleep 0.3
+  done
 fi
+rm -f "$PID_FILE"
+nohup .venv/bin/python agent.py >> "$API_LOG" 2>&1 &
+echo $! > "$PID_FILE"
+echo "[+] API dimulai ulang dengan kode terbaru..."
 
 ready=0
 for _ in $(seq 1 20); do

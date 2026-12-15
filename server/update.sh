@@ -41,7 +41,7 @@ else
 fi
 cat > "$COMMAND_DIR/maysee" <<EOF
 #!/usr/bin/env bash
-exec bash "$SERVER_DIR/maysee" "\\$@"
+exec bash "$SERVER_DIR/maysee" "\$@"
 EOF
 chmod 755 "$COMMAND_DIR/maysee"
 

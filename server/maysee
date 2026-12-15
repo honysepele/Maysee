@@ -5,12 +5,10 @@ cd "$SERVER_DIR"
 mkdir -p data
 API_LOG="data/server.log"
 TUNNEL_LOG="data/cloudflared.log"
-PURPLE=$'\033[38;5;141m'; CYAN=$'\033[38;5;81m'; GREEN=$'\033[38;5;82m'; YELLOW=$'\033[38;5;220m'; RED=$'\033[38;5;203m'; DIM=$'\033[2m'; RESET=$'\033[0m'
-line() { printf '%b\n' "${DIM}────────────────────────────────────────────────────${RESET}"; }
-clear_screen() { printf '\033[2J\033[H'; }
-banner() {
-  printf '%b\n' "${CYAN}MAYSEE${RESET}"
-}
+PURPLE=$'\\033[38;5;141m'; CYAN=$'\\033[38;5;81m'; GREEN=$'\\033[38;5;82m'; YELLOW=$'\\033[38;5;220m'; RED=$'\\033[38;5;203m'; DIM=$'\\033[2m'; RESET=$'\\033[0m'
+line() { printf '%b\\n' "${DIM}────────────────────────────────────────────────────${RESET}"; }
+clear_screen() { printf '\\033[3J\\033[2J\\033[H'; }
+banner() { printf '%b\\n' "${CYAN}MAYSEE${RESET}"; }
 dashboard() {
   python - <<'PY'
 import json, urllib.request, os
@@ -39,10 +37,8 @@ if d:
 print("")
 print(" AKSES API PUBLIK")
 public=env.get("MAYSEE_PUBLIC_URL","").strip()
-try:
-    public=public or Path("data/public-url.txt").read_text().strip()
-except OSError:
-    pass
+try: public=public or Path("data/public-url.txt").read_text().strip()
+except OSError: pass
 print(" HTTPS URL    : "+value(public))
 print(" API TOKEN    : "+value(env.get("API_TOKEN","")))
 print(" HEADER       : "+env.get("API_HEADER","X-Token"))
@@ -64,15 +60,19 @@ PY
 case "${1:-server}" in
  server|start)
    if [ ! -x .venv/bin/python ] || [ ! -f .env ]; then
-     printf '%b\n' "${YELLOW}Menyiapkan instalasi pertama kali...${RESET}"
-     bash ./install.sh
+     if ! bash ./install.sh > data/install.log 2>&1; then
+       clear_screen
+       printf '%b\\n' "${RED}INSTALASI GAGAL • detail: server/data/install.log${RESET}"
+       tail -n 20 data/install.log
+       exit 1
+     fi
    fi
-   mkdir -p data
    touch "$API_LOG" "$TUNNEL_LOG"
    : > data/startup.log
    if ! bash ./run-all.sh > data/startup.log 2>&1; then
-     printf '%b\n' "${RED}GAGAL MENJALANKAN SERVER${RESET}"
-     cat data/startup.log
+     clear_screen
+     printf '%b\\n' "${RED}GAGAL MENJALANKAN SERVER • detail: server/data/startup.log${RESET}"
+     tail -n 20 data/startup.log
      exit 1
    fi
    clear_screen
@@ -80,9 +80,7 @@ case "${1:-server}" in
    line
    dashboard
    ;;
- update)
-   bash ./update.sh
-   ;;
+ update) bash ./update.sh ;;
  status)
    clear_screen
    banner
@@ -91,21 +89,16 @@ case "${1:-server}" in
  logs)
    touch "$API_LOG" "$TUNNEL_LOG"
    clear_screen
-   printf '%b\n' "${CYAN}MAYSEE • LOG TERBARU${RESET}"
+   printf '%b\\n' "${CYAN}MAYSEE • LOG TERBARU${RESET}"
    line
    for f in "$API_LOG" "$TUNNEL_LOG"; do
      if [ -s "$f" ]; then
-       printf '%s\n' "--- ${f} ---"
-       tail -n 8 "$f" | grep -vi '401 unauthorized\|HTTP/1.1" 401' | tail -n 5 || true
+       printf '%s\\n' "--- ${f} ---"
+       tail -n 8 "$f" | grep -vi '401 unauthorized\\|HTTP/1.1" 401' | tail -n 5 || true
      fi
    done
    line
    ;;
- help|-h|--help)
-   echo "Cukup ketik: maysee"
-   ;;
- *)
-   echo "Cukup ketik: maysee"
-   exit 2
-   ;;
+ help|-h|--help) echo "Cukup ketik: maysee" ;;
+ *) echo "Cukup ketik: maysee"; exit 2 ;;
 esac

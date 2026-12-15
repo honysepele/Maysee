@@ -22,17 +22,46 @@ object ApiClient {
 
     private val jsonType = "application/json".toMediaType()
 
+    private val privateHttps = Regex("^https://(192\\.168\\.|10\\.|127\\.|172\\.(1[6-9]|2\\d|3[01])\\.|localhost)")
+
+    /**
+     * Rapikan API_BASE:
+     * - hapus spasi dan "/" di akhir
+     * - buang "/api/status" atau "/api" kalau ikut tertulis
+     * - tanpa skema -> http://
+     * - https:// ke alamat jaringan lokal (server Flask polos tanpa TLS) -> http://
+     */
+    private fun normalizeBase(raw: String): String {
+        var b = raw.trim().trimEnd('/')
+        b = b.removeSuffix("/api/status").removeSuffix("/api").trimEnd('/')
+        if (!b.startsWith("http://") && !b.startsWith("https://")) b = "http://$b"
+        if (privateHttps.containsMatchIn(b)) b = "http://" + b.removePrefix("https://")
+        return b
+    }
+
+    /** Buang spasi/baris baru, dan awalan "X-Token:" kalau ikut tertempel di secret. */
+    private fun cleanToken(raw: String): String {
+        var t = raw.trim()
+        val prefix = BuildConfig.API_HEADER.trim() + ":"
+        if (t.startsWith(prefix, ignoreCase = true)) t = t.substring(prefix.length).trim()
+        return t
+    }
+
     private fun request(path: String): Request.Builder {
         require(BuildConfig.API_BASE.isNotBlank()) { "API_BASE belum diatur" }
-        require(BuildConfig.API_TOKEN.isNotBlank()) { "API_TOKEN belum diatur" }
+        val token = cleanToken(BuildConfig.API_TOKEN)
+        require(token.isNotBlank()) { "API_TOKEN belum diatur" }
         return Request.Builder()
-            .url("${BuildConfig.API_BASE.trimEnd('/')}/$path")
-            .header(BuildConfig.API_HEADER, BuildConfig.API_TOKEN)
+            .url("${normalizeBase(BuildConfig.API_BASE)}/$path")
+            .header(BuildConfig.API_HEADER.trim(), token)
     }
 
     /** optional = true: 404/501 dianggap fitur belum aktif di server. */
     private fun execute(req: Request, optional: Boolean = false): String =
         client.newCall(req).execute().use { res ->
+            if (res.code == 401 || res.code == 403) {
+                error("Token ditolak (HTTP ${res.code}). Periksa secret API_TOKEN dan API_HEADER")
+            }
             if (optional && (res.code == 404 || res.code == 501)) throw NotActiveException()
             if (!res.isSuccessful) error("HTTP ${res.code}")
             res.body?.string().orEmpty()

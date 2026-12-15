@@ -92,17 +92,15 @@ Quick Tunnel membuat URL acak `https://....trycloudflare.com`; URL dapat berubah
 
 ## Hubungkan aplikasi Android
 
-1. Jalankan `./run-all.sh`.
-2. Salin URL HTTPS yang ditampilkan.
-3. Buka Maysee > Setting.
-4. Isi API Base URL dengan URL tersebut.
-5. Isi token dari file `.env` dan header default `X-Token`.
-6. Simpan lalu refresh status.
+1. Jalankan `maysee server` atau `./run-all.sh`.
+2. Untuk aplikasi di HP yang sama, tidak perlu mengubah apa pun: APK otomatis mencoba `http://127.0.0.1:9090`.
+3. Untuk aplikasi di HP lain, buka Maysee > Setting dan isi API Base URL dengan IP LAN server atau URL HTTPS tunnel.
+4. Token tidak diperlukan untuk pemantauan dashboard yang hanya-baca. Token dari file `.env` dengan header `X-Token` tetap diperlukan untuk operasi pengelolaan yang dilindungi.
 
 ## Keamanan
 
 - Installer membuat token acak di `.env`. Jangan commit atau bagikan file ini.
-- API `/api/*` membutuhkan header token. Endpoint `/health` publik hanya untuk pemeriksaan hidup.
+- Endpoint `GET /api/status` dan `/health` bersifat publik dan hanya-baca. Endpoint API lain tetap membutuhkan header token.
 - Jangan menanam token permanen di APK publik karena token di APK dapat diekstrak.
 - Ganti token jika pernah terekspos di screenshot/chat/log.
 - Jangan gunakan server Termux sebagai hosting produksi ber-uptime tinggi.

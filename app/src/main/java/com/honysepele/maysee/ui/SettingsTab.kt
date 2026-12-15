@@ -34,24 +34,24 @@ internal fun SettingsTab(vm: MayseeViewModel) {
     var message by rememberSaveable { mutableStateOf<String?>(null) }
 
     GlassCard(Modifier.fillMaxWidth()) {
-        SectionTitle("Koneksi server", "Atur alamat API Termux atau VPS tanpa build ulang APK")
+        SectionTitle("Koneksi server", "Server di HP ini terdeteksi otomatis. Untuk perangkat lain, ubah alamat server.")
         SettingsField(base, { base = it }, "API Base URL", KeyboardType.Uri)
         SettingsField(token, { token = it }, "API Token", KeyboardType.Password, secret = true)
         SettingsField(header, { header = it }, "Nama header autentikasi")
         Text(
-            "Contoh: https://nama-acak.trycloudflare.com atau https://api.domainanda.com. Jangan masukkan /api/status.",
+            "Default untuk Termux di HP yang sama: http://127.0.0.1:9090. Untuk HP lain, isi IP LAN atau URL HTTPS tunnel. Token hanya diperlukan untuk mengubah domain atau menjalankan perintah.",
             color = Color.White.copy(alpha = 0.68f),
             fontSize = 12.sp,
             modifier = Modifier.padding(top = 10.dp),
         )
         GlassTextButton(
-            label = "Simpan dan tes koneksi",
+            label = "Simpan koneksi",
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-            enabled = base.isNotBlank() && token.isNotBlank(),
+            enabled = base.isNotBlank(),
         ) {
             try {
                 ApiClient.saveConfig(context, base, token, header)
-                message = "Konfigurasi tersimpan. Memeriksa koneksi server..."
+                message = "Alamat tersimpan. Dashboard akan memeriksa server otomatis."
                 vm.refresh()
             } catch (e: Exception) {
                 message = e.message ?: "Gagal menyimpan konfigurasi"
@@ -65,7 +65,7 @@ internal fun SettingsTab(vm: MayseeViewModel) {
     GlassCard(Modifier.fillMaxWidth()) {
         SectionTitle("Keamanan")
         Text(
-            "Token disimpan di penyimpanan privat aplikasi pada HP ini. Jangan bagikan token atau screenshot yang menampilkannya. Token yang ditanam di APK publik dapat diekstrak; gunakan token khusus perangkat dan ganti jika bocor.",
+            "Pemantauan status hanya-baca tidak memerlukan token. Token diperlukan untuk fitur pengelolaan. Simpan token di perangkat, jangan tanam token server bersama ke APK publik, dan ganti jika bocor.",
             color = Color.White.copy(alpha = 0.75f),
             fontSize = 13.sp,
             modifier = Modifier.padding(top = 8.dp),

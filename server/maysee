@@ -86,12 +86,12 @@ if not host:
         try: raw=cfg.read_text(errors="ignore")
         except OSError: continue
         import re
-        blocks=re.split(r"(?m)^\\s*-\\s*hostname\\s*:", raw)
+        blocks=re.split(r"(?m)^\s*-\s*hostname\s*:", raw)
         for block in blocks[1:]:
-            hostname=re.match(r"\\s*([^\\s#]+)", block)
-            service=re.search(r"(?m)^\\s*service\\s*:\\s*['\\"]?tcp://(?:127\\.0\\.0\\.1|localhost):"+re.escape(proxy_port)+r"['\\"]?\\s*(?:#.*)?$", block)
+            hostname=re.match(r"\s*([^\s#]+)", block)
+            service=re.search(r"(?m)^\s*service\s*:\s*['\"]?tcp://(?:127\.0\.0\.1|localhost):"+re.escape(proxy_port)+r"['\"]?\s*(?:#.*)?$", block)
             if hostname and service:
-                host=hostname.group(1).strip("\\'\\\"")
+                host=hostname.group(1).strip("\'\\"")
                 discovered_from=str(cfg)
                 break
         if host: break

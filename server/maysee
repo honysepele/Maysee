@@ -5,7 +5,6 @@ cd "$SERVER_DIR"
 mkdir -p data
 API_LOG="data/server.log"
 TUNNEL_LOG="data/cloudflared.log"
-PID_FILE="data/maysee.pid"
 TUNNEL_PID="data/cloudflared.pid"
 CYAN=$'\033[96m'; GREEN=$'\033[92m'; YELLOW=$'\033[93m'; RED=$'\033[91m'; PURPLE=$'\033[95m'; RESET=$'\033[0m'
 
@@ -18,7 +17,7 @@ banner() {
 | |  | / ___ \  | |    ___) | |___| |___
 |_|  |_/_/   \_\ |_|   |____/|_____|_____|
 ART
-  printf '%b\n' "${PURPLE}          MAYSEE SERVER CONTROL CENTER${RESET}"
+  printf '%b\n' "${PURPLE}          MAYSEE AUTO SERVER CENTER${RESET}"
   printf '%b\n' "${CYAN}================================================${RESET}"
 }
 alive() { [ -f "$1" ] && kill -0 "$(cat "$1" 2>/dev/null)" 2>/dev/null; }
@@ -31,28 +30,31 @@ show_status() {
   if alive "$TUNNEL_PID"; then
     printf ' TUNNEL    %b● RUNNING%b\n' "$GREEN" "$RESET"
   else
-    printf ' TUNNEL    %b● STOPPED / NOT INSTALLED%b\n' "$YELLOW" "$RESET"
+    printf ' TUNNEL    %b● NOT RUNNING%b\n' "$YELLOW" "$RESET"
   fi
   if [ -s data/public-url.txt ]; then printf ' PUBLIC    %s\n' "$(cat data/public-url.txt)"; fi
   printf ' LOCAL     http://127.0.0.1:${MAYSEE_PORT:-9090}\n'
 }
 live_logs() {
   touch "$API_LOG" "$TUNNEL_LOG"
-  printf '\n%b  LIVE SERVER LOGS%b  (Ctrl+C hanya keluar dari tampilan log)\n' "$PURPLE" "$RESET"
+  printf '\n%b  LIVE LOGS — Ctrl+C hanya menutup tampilan, layanan tetap berjalan%b\n' "$PURPLE" "$RESET"
   printf '%b------------------------------------------------%b\n' "$CYAN" "$RESET"
   tail -n 20 -F "$API_LOG" "$TUNNEL_LOG"
 }
-case "${1:-help}" in
+case "${1:-server}" in
   server|start)
     banner
-    echo " [1/2] Menyalakan API dan website..."
-    ./run-all.sh
+    # Self-healing first run: create venv, secure token, global command and tunnel package.
+    if [ ! -x .venv/bin/python ] || [ ! -f .env ]; then
+      echo "[1/2] Persiapan otomatis pertama kali..."
+      bash ./install.sh
+    fi
+    echo "[2/2] Menyalakan API, hosting, dan tunnel..."
+    bash ./run-all.sh
     echo
     show_status
+    echo
     live_logs
-    ;;
-  stop)
-    ./stop-all.sh
     ;;
   status)
     banner
@@ -63,15 +65,11 @@ case "${1:-help}" in
     ;;
   help|-h|--help)
     banner
-    echo " Penggunaan:"
-    echo "   maysee server   Jalankan semua layanan + log live"
-    echo "   maysee status   Lihat status API dan tunnel"
-    echo "   maysee logs     Pantau log live"
-    echo "   maysee stop     Hentikan API dan tunnel"
+    echo "Cukup ketik: maysee"
+    echo "Layanan otomatis aktif; Ctrl+C hanya keluar dari log."
     ;;
   *)
-    echo "Perintah tidak dikenal: $1"
-    echo "Jalankan: maysee help"
+    echo "Gunakan: maysee"
     exit 2
     ;;
 esac

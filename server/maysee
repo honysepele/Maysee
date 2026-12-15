@@ -11,19 +11,27 @@ clear_screen() { printf '\\033[3J\\033[2J\\033[H'; }
 banner() { printf '%b\\n' "${CYAN}MAYSEE${RESET}"; }
 dashboard() {
   python - <<'PY'
-import json, urllib.request, os
+import json, urllib.request
 from pathlib import Path
 env={}
 for raw in Path(".env").read_text(errors="ignore").splitlines() if Path(".env").exists() else []:
     if "=" in raw and not raw.lstrip().startswith("#"):
         k,v=raw.split("=",1); env[k.strip()]=v.strip().strip('"').strip("'")
-port=env.get("MAYSEE_PORT","9090")
+def read(name, default=""):
+    return env.get(name, default).strip()
+def alive(path):
+    try:
+        pid=int(Path(path).read_text().strip())
+        import os
+        os.kill(pid,0)
+        return True
+    except Exception:
+        return False
+port=read("MAYSEE_PORT","9090")
 d={}
 try:
-    with urllib.request.urlopen("http://127.0.0.1:"+port+"/api/status", timeout=3) as r:
-        d=json.load(r)
-except Exception:
-    pass
+    with urllib.request.urlopen("http://127.0.0.1:"+port+"/api/status", timeout=3) as r: d=json.load(r)
+except Exception: pass
 ram=d.get("ram",{}); disk=d.get("disk",{}); svc=d.get("services",{})
 def mb(n): return f"{int(n or 0):,} MB"
 def value(x): return str(x) if x else "BELUM DIATUR"
@@ -35,26 +43,42 @@ if d:
     print(" STORAGE      : "+mb(disk.get("used_mb"))+" / "+mb(disk.get("total_mb")))
     print(" UPTIME       : "+str(int(d.get("uptime_s",0))//3600)+" jam")
 print("")
-print(" AKSES API PUBLIK")
-public=env.get("MAYSEE_PUBLIC_URL","").strip()
+print(" AKSES API PUBLIK (HTTP/HTTPS)")
+public=read("MAYSEE_PUBLIC_URL")
 try: public=public or Path("data/public-url.txt").read_text().strip()
 except OSError: pass
-print(" HTTPS URL    : "+value(public))
-print(" API TOKEN    : "+value(env.get("API_TOKEN","")))
-print(" HEADER       : "+env.get("API_HEADER","X-Token"))
+print(" URL          : "+value(public))
+print(" API TOKEN    : "+value(read("API_TOKEN")))
+print(" HEADER       : "+read("API_HEADER","X-Token"))
 print("")
-print(" SOCKS5 INTERNET")
-hostname=env.get("MAYSEE_PROXY_PUBLIC_HOSTNAME","").strip()
-print(" DOMAIN       : "+value(hostname))
-print(" PORT         : "+env.get("MAYSEE_PROXY_PUBLIC_PORT","443" if hostname else "BELUM DIATUR"))
-print(" USERNAME     : "+env.get("MAYSEE_PROXY_USER","maysee"))
-print(" PASSWORD     : "+value(env.get("MAYSEE_PROXY_PASSWORD","")))
-print(" STATUS       : "+("NAMED TUNNEL" if hostname and env.get("MAYSEE_CF_TUNNEL_TOKEN") else "BELUM SIAP • perlu Named Tunnel + Access"))
-print(" CLIENT       : cloudflared access tcp --hostname "+(hostname or "<domain-anda>")+" --url 127.0.0.1:1081")
-print(" PROXY APP    : SOCKS5 127.0.0.1:1081 (setelah tunnel klien aktif)")
+print(" SOCKS5 LOKAL")
+proxy_port=read("MAYSEE_PROXY_PORT","1080")
+print(" LISTEN       : 0.0.0.0:"+proxy_port+" (cek server/data/proxy.log)")
+print(" PROSES       : "+("AKTIF" if alive("data/proxy.pid") else "TIDAK AKTIF"))
+print(" USERNAME     : "+read("MAYSEE_PROXY_USER","maysee"))
+print(" PASSWORD     : "+value(read("MAYSEE_PROXY_PASSWORD")))
 print("")
-print(" LAYANAN      : API "+("ON" if d else "OFF")+" | Cloudflare "+("ON" if svc.get("cloudflared") else "OFF"))
-print(" CATATAN      : Token dan password adalah rahasia. Jangan kirim screenshot dashboard.")
+print(" SOCKS5 AKSES LUAR JARINGAN (CLOUDFLARE TCP)")
+host=read("MAYSEE_PROXY_PUBLIC_HOSTNAME")
+named=bool(read("MAYSEE_CF_TUNNEL_TOKEN"))
+tunnel_alive=alive("data/cloudflared.pid")
+mode=Path("data/cloudflared.mode").read_text().strip() if Path("data/cloudflared.mode").exists() else "unknown"
+print(" HOSTNAME     : "+value(host))
+print(" PORT PUBLIK  : "+(read("MAYSEE_PROXY_PUBLIC_PORT","443") if host else "BELUM ADA HOSTNAME"))
+print(" TUNNEL MODE  : "+("NAMED" if named else ("QUICK (HTTP/API SAJA)" if mode=="quick" else "BELUM DIATUR")))
+print(" PROSES CF    : "+("AKTIF" if tunnel_alive else "TIDAK AKTIF"))
+if host and named and tunnel_alive:
+    print(" STATUS TCP   : KONFIGURASI TERISI; pastikan hostname Cloudflare diarahkan ke tcp://127.0.0.1:"+proxy_port+" dan Access aktif.")
+elif named and tunnel_alive:
+    print(" STATUS TCP   : BELUM SIAP • token tunnel ada, hostname TCP belum diisi.")
+else:
+    print(" STATUS TCP   : BELUM AKTIF • Quick Tunnel hanya untuk API HTTP; SOCKS5 jarak jauh perlu Named Tunnel + hostname TCP + Access.")
+print(" CLIENT       : cloudflared access tcp --hostname "+(host or "<hostname-tcp-anda>")+" --url 127.0.0.1:1081")
+print(" PROXY APP    : SOCKS5 127.0.0.1:1081 setelah tunnel klien berjalan")
+print("")
+print(" CATATAN      : Port 443 adalah port edge Cloudflare default, bukan port yang dibaca otomatis dari token tunnel.")
+print("                Maysee tidak dapat membuat domain/DNS Cloudflare tanpa domain dan otorisasi akun.")
+print(" RAHASIA      : Token dan password ditampilkan lokal; jangan bagikan screenshot dashboard.")
 PY
 }
 case "${1:-server}" in
@@ -87,11 +111,11 @@ case "${1:-server}" in
    dashboard
    ;;
  logs)
-   touch "$API_LOG" "$TUNNEL_LOG"
+   touch "$API_LOG" "$TUNNEL_LOG" data/proxy.log
    clear_screen
    printf '%b\\n' "${CYAN}MAYSEE • LOG TERBARU${RESET}"
    line
-   for f in "$API_LOG" "$TUNNEL_LOG"; do
+   for f in "$API_LOG" "$TUNNEL_LOG" data/proxy.log; do
      if [ -s "$f" ]; then
        printf '%s\\n' "--- ${f} ---"
        tail -n 8 "$f" | grep -vi '401 unauthorized\\|HTTP/1.1" 401' | tail -n 5 || true

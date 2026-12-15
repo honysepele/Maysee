@@ -33,6 +33,14 @@ ART
 printf '%b\n' "$reset"
 
 load_env
+# Keep SOCKS5 credentials separate from the API admin token. Generate once,
+# persist in .env, and never overwrite an existing password.
+if [ -z "${MAYSEE_PROXY_PASSWORD:-}" ]; then
+  PROXY_SECRET="$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(24))' 2>/dev/null || python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+  printf '\\nMAYSEE_PROXY_PASSWORD=%s\\n' "$PROXY_SECRET" >> .env
+  export MAYSEE_PROXY_PASSWORD="$PROXY_SECRET"
+  echo "[+] Password SOCKS5 terpisah berhasil dibuat dan disimpan di server/.env."
+fi
 if [ ! -x .venv/bin/python ]; then
   echo "[ERR] Dependencies belum terpasang. Jalankan ./install.sh"
   exit 1

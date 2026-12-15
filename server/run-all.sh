@@ -78,29 +78,53 @@ else
 fi
 
 if command -v cloudflared >/dev/null 2>&1; then
-  if alive "$TUNNEL_PID"; then
-    echo "[i] Cloudflare Tunnel sudah berjalan"
+  # A named tunnel is required for remote TCP proxying. Quick Tunnel is HTTP-only.
+  if [ -n "${MAYSEE_CF_TUNNEL_TOKEN:-}" ]; then
+    if alive "$TUNNEL_PID" && [ "$(cat data/cloudflared.mode 2>/dev/null || true)" != "named" ]; then
+      kill "$(cat "$TUNNEL_PID")" 2>/dev/null || true
+      rm -f "$TUNNEL_PID"
+    fi
+    if alive "$TUNNEL_PID"; then
+      echo "[i] Cloudflare named tunnel sudah berjalan"
+    else
+      rm -f "$TUNNEL_PID"
+      : > "$TUNNEL_LOG"
+      nohup cloudflared tunnel --no-autoupdate run --token "$MAYSEE_CF_TUNNEL_TOKEN" >> "$TUNNEL_LOG" 2>&1 &
+      echo $! > "$TUNNEL_PID"
+      echo "named" > data/cloudflared.mode
+      echo "[+] Cloudflare named tunnel dimulai (token tidak ditampilkan)"
+    fi
+    echo "[i] Pastikan hostname TCP di Cloudflare diarahkan ke tcp://127.0.0.1:$PROXY_PORT dan dilindungi Cloudflare Access."
   else
-    rm -f "$TUNNEL_PID"
-    : > "$TUNNEL_LOG"
-    nohup cloudflared tunnel --no-autoupdate --url "http://127.0.0.1:$PORT" > "$TUNNEL_LOG" 2>&1 &
-    echo $! > "$TUNNEL_PID"
-    echo "[+] Memulai Cloudflare Quick Tunnel..."
-  fi
-  PUBLIC_URL=""
-  for _ in $(seq 1 25); do
-    PUBLIC_URL="$(grep -Eo 'https://[a-zA-Z0-9.-]+\.trycloudflare\.com' "$TUNNEL_LOG" | tail -n 1 || true)"
-    [ -n "$PUBLIC_URL" ] && break
-    sleep 1
-  done
-  if [ -n "$PUBLIC_URL" ]; then
-    printf '%b\n' "${green}[OK] URL publik: $PUBLIC_URL$reset"
-    echo "$PUBLIC_URL" > data/public-url.txt
-  else
-    printf '%b\n' "${yellow}[WARN] Tunnel belum memberi URL. Periksa log: $TUNNEL_LOG$reset"
+    if alive "$TUNNEL_PID" && [ "$(cat data/cloudflared.mode 2>/dev/null || true)" = "named" ]; then
+      kill "$(cat "$TUNNEL_PID")" 2>/dev/null || true
+      rm -f "$TUNNEL_PID"
+    fi
+    if alive "$TUNNEL_PID"; then
+      echo "[i] Cloudflare Quick Tunnel sudah berjalan"
+    else
+      rm -f "$TUNNEL_PID"
+      : > "$TUNNEL_LOG"
+      nohup cloudflared tunnel --no-autoupdate --url "http://127.0.0.1:$PORT" > "$TUNNEL_LOG" 2>&1 &
+      echo $! > "$TUNNEL_PID"
+      echo "quick" > data/cloudflared.mode
+      echo "[+] Memulai Cloudflare Quick Tunnel (HTTP/API saja)..."
+    fi
+    PUBLIC_URL=""
+    for _ in $(seq 1 25); do
+      PUBLIC_URL="$(grep -Eo 'https://[a-zA-Z0-9.-]+\.trycloudflare\.com' "$TUNNEL_LOG" | tail -n 1 || true)"
+      [ -n "$PUBLIC_URL" ] && break
+      sleep 1
+    done
+    if [ -n "$PUBLIC_URL" ]; then
+      printf '%b\\n' "${green}[OK] URL publik API: $PUBLIC_URL$reset"
+      echo "$PUBLIC_URL" > data/public-url.txt
+    else
+      printf '%b\\n' "${yellow}[WARN] Tunnel belum memberi URL. Periksa log: $TUNNEL_LOG$reset"
+    fi
   fi
 else
-  printf '%b\n' "${yellow}[WARN] cloudflared belum terpasang; API lokal tetap aktif.$reset"
+  printf '%b\\n' "${yellow}[WARN] cloudflared belum terpasang; API lokal tetap aktif.$reset"
   echo "Pasang cloudflared dari dokumentasi resmi Cloudflare, lalu jalankan ulang ./run-all.sh"
 fi
 

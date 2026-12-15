@@ -179,6 +179,19 @@ private fun DashboardTab(st: ServerStatus, s: UiState, vm: MayseeViewModel) {
             modifier = Modifier.padding(top = 2.dp),
         )
     }
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text("Koneksi internet server", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        val uplinkLabel = when (st.uplinkType) {
+            "wifi" -> "Wi-Fi"
+            "cellular" -> "Data seluler"
+            "ethernet" -> "Ethernet"
+            else -> "Belum terdeteksi"
+        }
+        KeyValue("Jalur aktif", "$uplinkLabel • ${st.uplinkInterface}")
+        KeyValue("Mode tunnel", if (st.tunnelMode == "cloudflare_http") "Cloudflare HTTP/API" else st.tunnelMode)
+        KeyValue("Internet gateway", if (st.internetGateway) "Aktif" else "Belum aktif")
+        Text(st.tunnelNote, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+    }
 
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         GlassCard(Modifier.weight(1f)) {

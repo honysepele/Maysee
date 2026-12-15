@@ -5,15 +5,15 @@ cd "$SERVER_DIR"
 mkdir -p data
 API_LOG="data/server.log"
 TUNNEL_LOG="data/cloudflared.log"
-PURPLE=$'\033[38;5;141m'; CYAN=$'\033[38;5;81m'; GREEN=$'\033[38;5;82m'; YELLOW=$'\033[38;5;220m'; RED=$'\033[38;5;203m'; WHITE=$'\033[97m'; DIM=$'\033[2m'; RESET=$'\033[0m'
+PURPLE=$'\033[38;5;141m'; CYAN=$'\033[38;5;81m'; GREEN=$'\033[38;5;82m'; YELLOW=$'\033[38;5;220m'; RED=$'\033[38;5;203m'; DIM=$'\033[2m'; RESET=$'\033[0m'
 line() { printf '%b\n' "${DIM}────────────────────────────────────────────────────${RESET}"; }
+clear_screen() { printf '\033[2J\033[H'; }
 banner() {
   printf '%b\n' "${CYAN}╭──────────────────────────────────────────────────╮"
   printf '%b\n' "│                 MAYSEE SERVER                    │"
   printf '%b\n' "│             ONE COMMAND • AUTO RUN               │"
   printf '%b\n' "╰──────────────────────────────────────────────────╯${RESET}"
 }
-alive() { [ -f "$1" ] && kill -0 "$(cat "$1" 2>/dev/null)" 2>/dev/null; }
 dashboard() {
   python - <<'PY'
 import json, urllib.request, os
@@ -46,28 +46,37 @@ PY
 }
 case "${1:-server}" in
  server|start)
-   banner
    if [ ! -x .venv/bin/python ] || [ ! -f .env ]; then
      printf '%b\n' "${YELLOW}Menyiapkan instalasi pertama kali...${RESET}"
      bash ./install.sh
    fi
    mkdir -p data
    touch "$API_LOG" "$TUNNEL_LOG"
-   # Run startup quietly; show useful diagnostics only if startup fails.
+   : > data/startup.log
    if ! bash ./run-all.sh > data/startup.log 2>&1; then
      printf '%b\n' "${RED}GAGAL MENJALANKAN SERVER${RESET}"
-     tail -n 25 data/startup.log
+     cat data/startup.log
      exit 1
    fi
+   printf '%b\n' "${CYAN}MAYSEE • LOG PENYAMBUNGAN${RESET}"
+   line
+   cat data/startup.log
+   line
+   printf '%b\n' "${GREEN}Semua log startup sudah ditampilkan. Menyiapkan dashboard bersih...${RESET}"
+   sleep 1
+   clear_screen
+   banner
    line
    dashboard
    line
-   printf '%b\n' "${GREEN}Server berjalan. Log langsung ditampilkan di bawah. Ctrl+C hanya menutup tampilan log. ${RESET}"
-   printf '%b\n' "${DIM}Log 401 dari permintaan lama disembunyikan; endpoint admin tetap dilindungi token.${RESET}"
+   printf '%b\n' "${GREEN}SERVER AKTIF • LOG BARU DITAMPILKAN DI BAWAH${RESET}"
+   printf '%b\n' "${DIM}Ctrl+C hanya menutup tampilan log, bukan menghentikan server.${RESET}"
    line
-   tail -n 12 -F "$API_LOG" "$TUNNEL_LOG" 2>/dev/null | grep --line-buffered -vi '401 unauthorized\|HTTP/1.1" 401'
+   # Start from new log entries only; do not replay old requests from previous sessions.
+   tail -n 0 -F "$API_LOG" "$TUNNEL_LOG" 2>/dev/null | grep --line-buffered -vi '401 unauthorized\|HTTP/1.1" 401'
    ;;
  status)
+   clear_screen
    banner
    dashboard
    ;;

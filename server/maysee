@@ -136,6 +136,9 @@ case "${1:-server}" in
    banner
    line
    dashboard || true
+   printf '%b\n' "${CYAN}LOG SERVER • tekan Ctrl+C untuk keluar dari tampilan log (server tetap berjalan)${RESET}"
+   line
+   tail -n 20 -F "$API_LOG" "$TUNNEL_LOG" data/proxy.log
    ;;
  update) bash ./update.sh ;;
  stop) bash ./stop-all.sh ;;

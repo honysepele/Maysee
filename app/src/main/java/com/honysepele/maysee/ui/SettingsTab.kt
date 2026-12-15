@@ -51,6 +51,31 @@ internal fun SettingsTab(vm: MayseeViewModel) {
             modifier = Modifier.padding(top = 10.dp),
         )
         GlassTextButton(
+            label = if (connecting) "Mengambil URL tunnel..." else "Ambil URL tunnel dari server",
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            enabled = !connecting,
+        ) {
+            scope.launch {
+                connecting = true
+                message = null
+                try {
+                    val current = ApiClient.status()
+                    val publicUrl = current.tunnelUrl.trim()
+                    if (publicUrl.isBlank()) error("URL tunnel belum tersedia. Jalankan maysee di HP server dan tunggu Cloudflare ONLINE.")
+                    ApiClient.saveConfig(context, publicUrl, token, header)
+                    base = publicUrl
+                    ApiClient.status()
+                    connected = true
+                    message = "BERHASIL: URL publik Hybrid Yaksa Network tersimpan otomatis."
+                    vm.refresh()
+                } catch (e: Exception) {
+                    message = "Gagal mengambil URL tunnel: ${e.message ?: "periksa server"}"
+                } finally {
+                    connecting = false
+                }
+            }
+        }
+        GlassTextButton(
             label = if (connecting) "Menghubungkan..." else "Sambungkan & simpan",
             modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
             enabled = base.isNotBlank() && !connecting,
@@ -105,7 +130,7 @@ internal fun SettingsTab(vm: MayseeViewModel) {
     GlassCard(Modifier.fillMaxWidth()) {
         SectionTitle("Akses dari luar jaringan")
         Text(
-            "Maysee Server membuat URL HTTPS melalui Cloudflare Tunnel. Salin URL yang ditampilkan setelah mengetik maysee di HP server, lalu tempel sekali di kolom Alamat server. Jika Quick Tunnel dimulai ulang, URL gratisnya dapat berubah dan perlu diperbarui. Tunnel tetap memakai koneksi internet dan kuota data.",
+            "Tekan Ambil URL tunnel dari server untuk mengambil dan menyimpan URL publik secara otomatis. HP server harus sudah menjalankan maysee dan Cloudflare Tunnel ONLINE. Quick Tunnel dapat mengganti URL saat dimulai ulang; ambil ulang jika alamat berubah. Ini akses HTTP/API, bukan VPN seluruh perangkat.",
             color = Color.White.copy(alpha = 0.75f),
             fontSize = 13.sp,
             modifier = Modifier.padding(top = 8.dp),

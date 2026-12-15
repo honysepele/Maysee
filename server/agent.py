@@ -140,6 +140,13 @@ def status():
         ip = socket.gethostbyname(socket.gethostname())
     except OSError:
         ip = "unknown"
+    proxy_up = False
+    try:
+        proxy_pid = int((DATA / "proxy.pid").read_text().strip())
+        os.kill(proxy_pid, 0)
+        proxy_up = True
+    except (OSError, ValueError):
+        pass
     cloudflared_up = False
     try:
         tunnel_pid = int((DATA / "cloudflared.pid").read_text().strip())
@@ -178,7 +185,7 @@ def status():
         "uplink": detect_uplink(),
         "tunnel_url": tunnel_url,
         "tunnel_mode": "cloudflare_http",
-        "internet_gateway": False,
+        "internet_gateway": False,\n        "socks5_proxy": {"running": proxy_up, "host": "server LAN IP", "port": int(os.getenv("MAYSEE_PROXY_PORT", "1080")), "auth_required": True, "protocol": "SOCKS5 TCP CONNECT only"},
         "tunnel_note": "Cloudflare Quick Tunnel hanya meneruskan layanan web/API; bukan VPN atau gateway internet untuk perangkat klien.",
         "ssh": "enabled" if os.getenv("MAYSEE_SSH", "0") == "1" else "disabled",
         "web_local": f"http://127.0.0.1:{PORT}",

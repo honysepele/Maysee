@@ -33,10 +33,11 @@ object ApiClient {
             res.body?.string().orEmpty()
         }
 
-    suspend fun status(): String = withContext(Dispatchers.IO) {
-        execute(request("api/status").get().build())
+    suspend fun status(): ServerStatus = withContext(Dispatchers.IO) {
+        parseStatus(execute(request("api/status").get().build()))
     }
 
+    /** Endpoint perintah masih placeholder, sesuaikan dengan API server. */
     suspend fun command(cmd: String): String = withContext(Dispatchers.IO) {
         val body = JSONObject().put("command", cmd).toString()
             .toRequestBody("application/json".toMediaType())

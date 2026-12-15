@@ -11,11 +11,15 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
-// Urutan: environment (GitHub Actions secrets) lalu local.properties
+// Urutan: environment (GitHub Actions secrets) lalu local.properties.
+// Spasi/baris baru dibuang dan karakter khusus di-escape agar aman jadi string Kotlin.
 fun secret(name: String): String =
-    System.getenv(name)?.takeIf { it.isNotBlank() }
+    (System.getenv(name)?.takeIf { it.isNotBlank() }
         ?: localProps.getProperty(name)
-        ?: ""
+        ?: "")
+        .trim()
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
 
 android {
     namespace = "com.honysepele.maysee"

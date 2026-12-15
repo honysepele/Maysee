@@ -179,3 +179,17 @@ dapat melakukan routing/NAT. Android 7 server tanpa root tidak dapat melakukan
 routing/NAT kernel dari Termux. Tidak ada mekanisme yang dapat membuat klien
 menghubungi server ketika klien benar-benar tidak memiliki koneksi data apa pun;
 akses gratis hanya mungkin bila operator menyediakan koneksi zero-rated/whitelist.
+
+
+## Hosting website ZIP dan domain custom
+
+- Buka tab **Hosting** di aplikasi Maysee, pilih ZIP website (harus memiliki `index.html` di root ZIP atau satu folder tingkat atas), lalu upload.
+- Batas upload default 32 MB; hasil ekstrak dibatasi 128 MB dan 5.000 file. Folder situs tersimpan di `server/sites/<nama-situs>/`.
+- Situs dapat diuji melalui `https://URL-TUNNEL/sites/<nama-situs>/` atau `http://IP-LAN:9090/sites/<nama-situs>/`.
+- Untuk mengikat domain, tambahkan domain di aplikasi dengan target `site:<nama-situs>`. Contoh: `site:website`.
+- Domain publik tetap perlu DNS yang diarahkan ke Cloudflare/Tunnel atau IP publik server. Untuk Cloudflare Named Tunnel, buat Public Hostname untuk domain tersebut dengan service **HTTP** ke `http://127.0.0.1:9090`; aktifkan SSL di Cloudflare. Quick Tunnel acak `trycloudflare.com` bukan alamat tetap untuk domain sendiri.
+- DNS dan konfigurasi hostname pada penyedia domain/Cloudflare tidak dapat dibuat otomatis hanya dengan menyimpan domain di Maysee. Setelah hostname meneruskan request ke port 9090, Maysee memilih folder situs berdasarkan Host header.
+
+## Pemantauan dan notifikasi
+
+Aplikasi menjadwalkan pemeriksaan latar belakang setiap 15 menit. Notifikasi dikirim ketika server tidak terjangkau, layanan proxy/tunnel/hosting mati, CPU/RAM tinggi, atau disk hampir penuh; notifikasi pemulihan dikirim ketika kondisi kembali normal. Android 13+ meminta izin notifikasi. Android dapat menunda pemeriksaan saat mode hemat baterai aktif.

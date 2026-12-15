@@ -6,24 +6,28 @@ echo "|  \/  | / \  \ \ / / / ___|| ____| ____|"
 echo "| |\/| |/ _ \  \ V /  \___ \|  _| |  _|"
 echo "| |  | / ___ \  | |    ___) | |___| |___"
 echo "|_|  |_/_/   \_\ |_|   |____/|_____|_____/"
-echo "              MAYSEE SERVER"
+echo "             MAYSEE SERVER / INSTALLER"
 echo
 if command -v pkg >/dev/null 2>&1; then
-  echo "[+] Termux detected"
+  echo "[+] Termux terdeteksi"
   pkg update -y
-  pkg install -y python
+  pkg install -y python git curl
+  PYTHON=python
 elif command -v apt-get >/dev/null 2>&1; then
-  echo "[+] Debian/Ubuntu detected"
+  echo "[+] Ubuntu/Debian terdeteksi"
   sudo apt-get update
-  sudo apt-get install -y python3 python3-venv python3-pip
+  sudo apt-get install -y python3 python3-venv python3-pip git curl
+  PYTHON=python3
 else
-  echo "[!] Install Python 3.10+ and pip manually, then rerun."
+  echo "[!] Sistem tidak didukung. Butuh Termux atau Ubuntu/Debian."
   exit 1
 fi
-python3 -m venv .venv 2>/dev/null || python -m venv .venv
+
+if [ ! -d .venv ]; then "$PYTHON" -m venv .venv; fi
 . .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
+
 if [ ! -f .env ]; then
   cp .env.example .env
   python - <<'PY'
@@ -31,13 +35,46 @@ import secrets
 from pathlib import Path
 p = Path(".env")
 s = p.read_text()
-s = s.replace("CHANGE_THIS_TO_A_LONG_RANDOM_SECRET", secrets.token_urlsafe(36))
+s = s.replace("CHANGE_THIS_TO_A_LONG_RANDOM_SECRET", secrets.token_urlsafe(40))
 p.write_text(s)
 PY
-  echo "[+] Secret API dibuat otomatis di server/.env"
+  echo "[+] Token API acak dibuat di server/.env"
 fi
 mkdir -p data sites
+chmod 700 data
+chmod 600 .env
+
+if command -v systemctl >/dev/null 2>&1 && [ "$(uname -s)" = "Linux" ] && command -v apt-get >/dev/null 2>&1; then
+  SERVICE_USER="$(id -un)"
+  SERVICE_DIR="$(pwd)"
+  sudo tee /etc/systemd/system/maysee.service >/dev/null <<EOF
+[Unit]
+Description=Maysee Server API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=$SERVICE_USER
+WorkingDirectory=$SERVICE_DIR
+EnvironmentFile=$SERVICE_DIR/.env
+ExecStart=$SERVICE_DIR/.venv/bin/python $SERVICE_DIR/agent.py
+Restart=on-failure
+RestartSec=4
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  sudo systemctl daemon-reload
+  sudo systemctl enable maysee
+  echo "[+] Layanan systemd dibuat dan diaktifkan (maysee)"
+  echo "    Jalankan: sudo systemctl start maysee"
+fi
+
 echo
 echo "[OK] Instalasi selesai."
-echo "Jalankan: ./start.sh"
-echo "Edit konfigurasi: nano .env"
+echo "Termux: ./panel.sh"
+echo "VPS   : sudo systemctl start maysee"
+echo "Token : simpan rahasia di server/.env (jangan kirim ke siapa pun)"

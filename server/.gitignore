@@ -6,6 +6,9 @@ data/*.json
 !data/.gitkeep
 sites/*
 !sites/.gitkeep
+!sites/default/
+sites/default/*
+!sites/default/index.html
 *.log
 
 *.pid

@@ -11,7 +11,7 @@ echo
 if command -v pkg >/dev/null 2>&1; then
   echo "[+] Termux terdeteksi"
   pkg update -y
-  pkg install -y python git curl
+  pkg install -y python git curl cloudflared
   PYTHON=python
 elif command -v apt-get >/dev/null 2>&1; then
   echo "[+] Ubuntu/Debian terdeteksi"

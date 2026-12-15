@@ -12,6 +12,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        ApiClient.initialize(applicationContext)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 MayseeScreen()

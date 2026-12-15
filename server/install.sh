@@ -1,17 +1,25 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 cd "$(dirname "$0")"
 echo " __  __   _   __   __ ____  _____ _____"
 echo "|  \/  | / \  \ \ / / / ___|| ____| ____|"
 echo "| |\/| |/ _ \  \ V /  \___ \|  _| |  _|"
 echo "| |  | / ___ \  | |    ___) | |___| |___"
 echo "|_|  |_/_/   \_\ |_|   |____/|_____|_____/"
-echo "             MAYSEE SERVER / INSTALLER"
+echo "             MAYSEE AUTO INSTALLER"
 echo
 if command -v pkg >/dev/null 2>&1; then
   echo "[+] Termux terdeteksi"
   pkg update -y
-  pkg install -y python git curl cloudflared
+  pkg install -y python git curl
+  echo "[+] Memasang Cloudflare Tunnel..."
+  if ! command -v cloudflared >/dev/null 2>&1; then
+    pkg install -y cloudflared || {
+      echo "[WARN] Paket cloudflared tidak tersedia di mirror Termux ini."
+      echo "       API lokal tetap dapat berjalan; akses luar jaringan belum aktif."
+      echo "       Coba: termux-change-repo, pilih mirror resmi, lalu pkg install cloudflared"
+    }
+  fi
   PYTHON=python
 elif command -v apt-get >/dev/null 2>&1; then
   echo "[+] Ubuntu/Debian terdeteksi"
@@ -26,7 +34,6 @@ fi
 
 if [ ! -d .venv ]; then "$PYTHON" -m venv .venv; fi
 . .venv/bin/activate
-# Avoid pip upgrade and cache overhead on low-storage phones.
 python -m pip install --no-cache-dir -r requirements.txt
 
 if [ ! -f .env ]; then
@@ -39,13 +46,14 @@ s = p.read_text()
 s = s.replace("CHANGE_THIS_TO_A_LONG_RANDOM_SECRET", secrets.token_urlsafe(40))
 p.write_text(s)
 PY
-  echo "[+] Token API acak dibuat di server/.env"
+  echo "[+] Token API acak dibuat otomatis."
 fi
 mkdir -p data sites
 chmod 700 data
 chmod 600 .env
 
-# Install a global "maysee" command so the user can type: maysee server.
+# Install a global launcher that always calls this repository's current script.
+COMMAND_DIR=""
 if [ -n "${PREFIX:-}" ] && [ -d "$PREFIX/bin" ] && [ -w "$PREFIX/bin" ]; then
   COMMAND_DIR="$PREFIX/bin"
 elif [ -d /usr/local/bin ] && [ -w /usr/local/bin ]; then
@@ -54,15 +62,13 @@ else
   COMMAND_DIR="$HOME/.local/bin"
   mkdir -p "$COMMAND_DIR"
 fi
+SERVER_PATH="$(pwd)"
 cat > "$COMMAND_DIR/maysee" <<EOF
 #!/usr/bin/env bash
-exec bash "$PWD/maysee" "\$@"
+exec bash "$SERVER_PATH/maysee" "$@"
 EOF
 chmod 755 "$COMMAND_DIR/maysee"
-echo "[+] Perintah global terpasang: $COMMAND_DIR/maysee"
-if [ "$COMMAND_DIR" = "$HOME/.local/bin" ]; then
-  case ":$PATH:" in *":$COMMAND_DIR:"*) ;; *) echo "[!] Tambahkan ke PATH: export PATH=\"$COMMAND_DIR:\$PATH\"";; esac
-fi
+echo "[OK] Perintah global terpasang: $COMMAND_DIR/maysee"
 
 if command -v systemctl >/dev/null 2>&1 && [ "$(uname -s)" = "Linux" ] && command -v apt-get >/dev/null 2>&1; then
   SERVICE_USER="$(id -un)"
@@ -89,13 +95,12 @@ WantedBy=multi-user.target
 EOF
   $SUDO systemctl daemon-reload
   $SUDO systemctl enable maysee
-  echo "[+] Layanan systemd dibuat dan diaktifkan (maysee)"
-  echo "    Jalankan: sudo systemctl start maysee"
+  echo "[+] Auto-start systemd VPS diaktifkan."
 fi
 
 echo
-echo "[OK] Instalasi selesai."
-echo "Semua OS: ./run-all.sh"
-echo "Panel   : ./panel.sh"
-echo "VPS     : sudo systemctl start maysee"
-echo "Token : simpan rahasia di server/.env (jangan kirim ke siapa pun)"
+echo "[OK] Instalasi selesai. Berikutnya cukup ketik: maysee"
+echo "Token API tersimpan aman di server/.env; tidak ditampilkan di layar."
+if ! command -v cloudflared >/dev/null 2>&1; then
+  echo "[WARN] cloudflared belum terpasang: URL publik belum tersedia."
+fi

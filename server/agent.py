@@ -55,7 +55,7 @@ def protect_api():
     # Monitoring status bersifat read-only dan boleh diakses tanpa token agar
     # APK dapat langsung memantau server lokal. Semua endpoint API lainnya
     # tetap memerlukan token, terutama operasi yang mengubah data.
-    public_readonly = request.method == "GET" and request.path == "/api/status"
+    public_readonly = request.method == "GET" and request.path in ("/api/status", "/api/domains", "/api/hosting")
     if request.path.startswith("/api/") and not public_readonly and not authorized():
         return jsonify(error="unauthorized", message="Token API tidak valid"), 401
 
@@ -88,8 +88,27 @@ def status():
         }
     except (OSError, ValueError, KeyError):
         pass
-    # Do not sleep while sampling CPU on a low-resource phone.
-    cpu = 0
+    # Short /proc/stat sample gives a real CPU percentage without psutil.
+    cpu = 0.0
+    try:
+        def cpu_ticks():
+            fields = Path("/proc/stat").read_text().splitlines()[0].split()[1:]
+            nums = [int(x) for x in fields]
+            idle = nums[3] + (nums[4] if len(nums) > 4 else 0)
+            return sum(nums), idle
+        total_a, idle_a = cpu_ticks()
+        time.sleep(0.12)
+        total_b, idle_b = cpu_ticks()
+        delta_total = total_b - total_a
+        delta_idle = idle_b - idle_a
+        if delta_total > 0:
+            cpu = round(max(0.0, min(100.0, 100.0 * (delta_total - delta_idle) / delta_total)), 1)
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        load_avg = [round(float(x), 2) for x in Path("/proc/loadavg").read_text().split()[:3]]
+    except (OSError, ValueError):
+        load_avg = []
     disk = shutil.disk_usage(str(ROOT))
     disk_total = round(disk.total / 1048576)
     disk_used = round((disk.total - disk.free) / 1048576)
@@ -122,6 +141,8 @@ def status():
         "platform": platform.platform(),
         "os": platform.system(),
         "cpu_percent": cpu,
+        "cpu_cores": os.cpu_count() or 1,
+        "load_average": load_avg,
         "ram": ram,
         "disk": {
             "total_mb": disk_total,
@@ -138,10 +159,17 @@ def status():
     })
 
 
+@app.get("/api/auth/check")
+def auth_check():
+    # This endpoint is deliberately protected and is used only to verify an admin token.
+    return jsonify(ok=True, message="Token valid")
+
 @app.route("/api/domains", methods=["GET", "POST", "DELETE"])
 def domains():
     items = read_domains()
     if request.method == "GET":
+        if not authorized():
+            return jsonify(domains=[], locked=True)
         return jsonify(domains=items)
     if request.method == "DELETE":
         domain = request.args.get("domain", "").strip().lower()

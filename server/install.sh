@@ -56,7 +56,7 @@ else
 fi
 cat > "$COMMAND_DIR/maysee" <<EOF
 #!/usr/bin/env bash
-exec "$PWD/maysee" "\$@"
+exec bash "$PWD/maysee" "\$@"
 EOF
 chmod 755 "$COMMAND_DIR/maysee"
 echo "[+] Perintah global terpasang: $COMMAND_DIR/maysee"

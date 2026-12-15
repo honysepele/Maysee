@@ -1,52 +1,47 @@
-# Maysee VPN Gateway (WireGuard)
+# Maysee VPN Gateway — Android server tanpa root
 
-This is a real layer-3 VPN endpoint for the Maysee Android client. The VPN endpoint must be a Linux VPS with a public IPv4 address; the existing Termux phone server and Cloudflare HTTP Tunnel are not VPN endpoints.
+## Status dan batasan
 
-## 1. Requirements
+Target perangkat server: Android 7, tanpa root, menjalankan Termux. Jangan jalankan
+`install-wireguard.sh` di Termux; skrip itu khusus Ubuntu/Debian dengan akses root.
 
-- Ubuntu 22.04+ or Debian 12+ VPS with a public IPv4 address.
-- Root/sudo access.
-- UDP port 51820 open in both the VPS provider firewall/security group and the host firewall.
-- A reachable internet connection on the client phone.
+**Penting:** Termux tanpa root tidak memiliki hak untuk membuat interface TUN sistem,
+mengaktifkan IP forwarding kernel, atau menambahkan aturan NAT/iptables. Karena itu,
+Flask/Cloudflare/Termux saja tidak dapat menjadi gateway WireGuard yang meneruskan
+seluruh internet HP klien melalui Wi-Fi atau data seluler HP server.
 
-A VPS provider/account and its network charges are separate from this repository. The VPS is the internet egress point, so client traffic uses VPS bandwidth, not the server phone's mobile-data quota.
+Aplikasi Android yang memakai `VpnService` dapat membuat interface VPN untuk
+perangkat itu sendiri setelah izin pengguna. Itu tidak otomatis membuat perangkat
+menjadi router VPN untuk perangkat lain.
 
-## 2. Install the WireGuard endpoint
+## Pemeriksaan HP server
 
-On the VPS:
-
-```bash
-git clone https://github.com/honysepele/Maysee.git
-cd Maysee/server/vpn
-sudo VPN_ENDPOINT=YOUR_VPS_PUBLIC_IP bash install-wireguard.sh
-```
-
-The installer:
-- installs WireGuard tools;
-- enables IPv4 forwarding;
-- configures NAT from the VPN subnet to the VPS internet interface;
-- creates the first peer and starts `wg-quick@wg0`;
-- writes a client profile to `/etc/wireguard/clients/maysee-client.conf` with root-only permissions.
-
-It refuses to overwrite an existing `/etc/wireguard/wg0.conf`. Back up and inspect an existing VPN before changing it.
-
-If UFW is active, the installer adds the UDP rule. Also allow UDP 51820 in the VPS provider firewall. Check with:
+Di Termux, dari folder hasil clone Maysee:
 
 ```bash
-sudo wg show
-sudo systemctl status wg-quick@wg0
+bash server/vpn/check-android-host.sh
 ```
 
-## 3. Verify before using the Android app
+Skrip hanya membaca kondisi perangkat dan tidak mengubah konfigurasi, tidak
+memerlukan root, serta tidak menyentuh `.env` atau `server/data`.
 
-Transfer `/etc/wireguard/clients/maysee-client.conf` to the client phone using a secure channel. Do not paste its private key into a chat, issue, screenshot, or public repository. Import it into the official WireGuard Android app for the first connectivity test. Open a website or check the public IP; it should show the VPS egress IP. A successful handshake appears in `sudo wg show`.
+## Apa yang dapat berjalan sekarang
 
-## 4. Maysee integration status
+- Maysee Flask API dan dashboard tetap berjalan seperti biasa.
+- Cloudflare Quick Tunnel hanya membawa HTTP/API, bukan paket VPN.
+- Pemeriksaan akan menunjukkan apakah perangkat memiliki akses root, TUN, dan
+  utilitas jaringan yang dibutuhkan.
+- Jangan menganggap status API ONLINE sebagai status VPN atau gateway ONLINE.
 
-The installer is the VPS endpoint foundation. The Maysee Android app still needs its WireGuard tunnel integration and user-consented Android `VpnService` flow before it can connect from inside Maysee. Until that app work is complete and tested, the Maysee dashboard must report the VPN as not connected. Cloudflare Quick Tunnel remains only for HTTP/API access and does not carry VPN packets.
+## Agar HP klien benar-benar memakai internet HP server
 
-## 5. Important limits
+Dibutuhkan jalur data-plane yang dapat menerima paket dari klien, meneruskannya
+melalui uplink server, dan melakukan routing/NAT. Pada Android 7 tanpa root,
+Termux tidak dapat mengaktifkan kemampuan kernel tersebut. Pilihan yang realistis
+adalah perangkat server dengan root, router yang mendukung WireGuard, atau endpoint
+Linux publik. Jangan memasukkan private key ke chat atau repository.
 
-- This setup routes IPv4 traffic through the VPS. IPv6 is not routed by this initial profile.
-- The client still needs some internet connection to reach the VPS endpoint; VPN cannot create internet access without an underlying connection or bypass a carrier's data billing.
-- Do not expose WireGuard client private keys through the Flask status API.
+## Installer Linux (opsional, bukan untuk HP Android)
+
+`install-wireguard.sh` tetap disediakan hanya untuk Ubuntu/Debian Linux yang
+memiliki root dan IP publik. Jangan jalankan skrip tersebut pada Android/Termux.

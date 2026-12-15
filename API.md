@@ -1,58 +1,50 @@
-# Kontrak API server untuk Maysee
+# Kontrak API Maysee
 
-Semua request membawa header autentikasi (nama header dari `API_HEADER`, default `X-Token`, nilainya `API_TOKEN`).
+Server implementasi berada di folder \`server/\`. Semua endpoint \`/api/*\` memerlukan header autentikasi (nama header dari \`API_HEADER\`, default \`X-Token\`, nilainya dari \`API_TOKEN\` di file server \`.env\`).
 
-Kalau sebuah endpoint di bawah ini membalas **404 atau 501**, app menampilkan "Fitur belum aktif di server". Jadi cukup tambahkan endpoint-nya di server kapan pun siap.
-
-## Sudah dipakai
+## Status
 
 ### GET /api/status
 
-Respons yang sudah ada (cpu_percent, ram, disk, services, net, tunnel_url, ssh, web_local, uptime_s, dll).
+Mengembalikan \`cpu_percent\`, \`ram\`, \`disk\`, \`services\`, \`net\`, \`tunnel_url\`, \`ssh\`, \`web_local\`, dan \`uptime_s\`.
 
-Catatan: `uptime_s` seharusnya durasi dalam detik sejak boot. Saat ini nilainya sama dengan timestamp epoch, jadi app menampilkannya sebagai "Tidak tersedia".
+### GET /health
 
-## Domain custom (belum ada di server)
+Health check tanpa autentikasi, hanya untuk memastikan proses API hidup. Tidak menampilkan informasi sensitif.
+
+## Domain
 
 ### GET /api/domains
 
-```json
-{
-  "domains": [
-    { "domain": "app.example.com", "target": "http://127.0.0.1:8080", "status": "active", "ssl": true }
-  ]
-}
-```
-
-`status`: `active` untuk aktif, nilai lain (mis. `pending`, `error`) ditampilkan apa adanya.
+\`\`\`json
+{"domains":[{"domain":"app.example.com","target":"http://127.0.0.1:8080","status":"pending","ssl":false}]}
+\`\`\`
 
 ### POST /api/domains
 
-Body:
+Body: \`{"domain":"app.example.com","target":"http://127.0.0.1:8080"}\`
 
-```json
-{ "domain": "app.example.com", "target": "http://127.0.0.1:8080" }
-```
-
-Balas 200 atau 201 jika berhasil, 4xx/5xx jika gagal.
+Domain dan target divalidasi lalu disimpan di \`server/data/domains.json\`. Status \`pending\` berarti konfigurasi tersimpan, bukan berarti DNS atau reverse proxy sudah aktif.
 
 ### DELETE /api/domains?domain=app.example.com
 
-Balas 200 jika berhasil.
+Menghapus konfigurasi domain.
 
-## Hosting situs (belum ada di server)
+## Hosting situs
 
 ### GET /api/hosting
 
-```json
-{
-  "sites": [
-    { "name": "blog", "domain": "blog.example.com", "root": "/var/www/blog", "running": true }
-  ]
-}
-```
+Menampilkan folder situs di \`MAYSEE_WEB_ROOT\` (default \`server/sites\`). Setiap folder ditampilkan sebagai site. Endpoint ini belum mengonfigurasi web server/reverse proxy.
 
-## Catatan
+## Perintah
 
-- Mengarahkan domain milik Anda ke server (DNS CNAME atau record tunnel Cloudflare) dilakukan di sisi DNS dan server, bukan oleh app.
-- Endpoint `/api/command` (Start/Stop/Restart di Dashboard) juga masih placeholder.
+### POST /api/command
+
+Body \`{"command":"status"}\` atau \`{"command":"refresh"}\`. Perintah shell bebas tidak didukung demi keamanan; perintah lain membalas HTTP 501.
+
+## Keamanan
+
+- Token tidak boleh ditanam permanen di APK yang dibagikan ke publik.
+- Gunakan HTTPS untuk akses di luar LAN.
+- CORS bukan mekanisme autentikasi. API ini tidak mengaktifkan CORS wildcard.
+- Jangan membuka port API ke internet tanpa HTTPS, firewall, dan token kuat.

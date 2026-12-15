@@ -130,7 +130,7 @@ object ApiClient {
 
     /** Verify the user-entered token against a protected read-only endpoint. */
     suspend fun verifyToken(): String = withContext(Dispatchers.IO) {
-        execute(request("api/domains").get().build(), optional = true)
+        execute(request("api/auth/check").get().build())
         "Token valid — server berhasil diverifikasi."
     }
 

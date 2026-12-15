@@ -37,7 +37,7 @@ jobs:
           assert client.get("/health").status_code == 200
           assert client.get("/").status_code == 200
           assert client.get("/api/status").status_code == 200
-          assert client.get("/api/command", json={"command": "refresh"}).status_code == 401
-          assert client.get("/api/command", headers={"X-Token": "ci-test-token"}, json={"command": "refresh"}).status_code == 405
+          assert client.post("/api/command", json={"command": "refresh"}).status_code == 401
+          assert client.post("/api/command", headers={"X-Token": "ci-test-token"}, json={"command": "refresh"}).status_code == 200
           print("Maysee API and static website smoke tests passed")
           PY

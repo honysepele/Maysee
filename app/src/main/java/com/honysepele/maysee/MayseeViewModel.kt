@@ -1,6 +1,8 @@
 package com.honysepele.maysee
 
 import androidx.lifecycle.ViewModel
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,6 +90,10 @@ class MayseeViewModel : ViewModel() {
     fun addDomain(domain: String, target: String) = mutate {
         ApiClient.addDomain(domain, target)
         "Domain $domain ditambahkan"
+    }
+
+    fun uploadWebsite(context: Context, uri: Uri, siteName: String) = mutate {
+        ApiClient.uploadWebsite(context, uri, siteName)
     }
 
     fun removeDomain(domain: String) = mutate {

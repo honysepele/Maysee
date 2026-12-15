@@ -8,10 +8,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      API_BASE: ${{ secrets.API_BASE }}
-      API_TOKEN: ${{ secrets.API_TOKEN }}
-      API_HEADER: ${{ secrets.API_HEADER }}
     steps:
       - uses: actions/checkout@v4
 

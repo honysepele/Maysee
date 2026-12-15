@@ -10,7 +10,7 @@ line() { printf '%b\n' "${DIM}────────────────�
 clear_screen() { printf '\033[2J\033[H'; }
 banner() {
   printf '%b\n' "${CYAN}╭──────────────────────────────────────────────────╮"
-  printf '%b\n' "│                 MAYSEE SERVER                    │"
+  printf '%b\n' "│          HYBRID YAKSA NETWORK                    │"
   printf '%b\n' "│             ONE COMMAND • AUTO RUN               │"
   printf '%b\n' "╰──────────────────────────────────────────────────╯${RESET}"
 }
@@ -35,7 +35,8 @@ try:
     print(" INTERNET VIA : "+kind+" ("+str(uplink.get("interface") or "-")+")")
     print(f" CLOUDFLARE   : {'ONLINE' if svc.get('cloudflared') else 'OFFLINE'}")
     print(f" PUBLIC URL   : {d.get('tunnel_url') or 'Belum tersedia'}")
-    print(" TUNNEL MODE  : Cloudflare HTTP/API (bukan VPN internet)")
+    print(" TUNNEL MODE  : "+str(d.get("tunnel_mode","cloudflare_http"))+" (akses publik HTTP/API)")
+    print(" PUBLIC ACCESS: "+str(d.get("tunnel_url") or "Menunggu URL tunnel"))
     print(f" LOCAL URL    : {d.get('web_local','http://127.0.0.1:9090')}")
     up=int(d.get('uptime_s',0)); print(f" UPTIME       : {up//86400}h {(up%86400)//3600}m {(up%3600)//60}s")
 except Exception as e:
@@ -45,7 +46,7 @@ for raw in Path(".env").read_text(errors="ignore").splitlines() if Path(".env").
     if "=" in raw and not raw.lstrip().startswith("#"):
         k,v=raw.split("=",1); env[k.strip()]=v.strip().strip('"').strip("'")
 token=env.get("API_TOKEN","")
-print(" API TOKEN    : "+(token if token else "BELUM DIATUR"))
+print(" API TOKEN    : "+("TERSEDIA (disembunyikan)" if token else "BELUM DIATUR"))
 print(" TOKEN HEADER : "+env.get("API_HEADER","X-Token"))
 PY
 }

@@ -70,12 +70,36 @@ print(" USERNAME     : "+read("MAYSEE_PROXY_USER","maysee"))
 print(" PASSWORD     : "+value(read("MAYSEE_PROXY_PASSWORD")))
 print("")
 print(" SOCKS5 AKSES LUAR JARINGAN (CLOUDFLARE TCP)")
+proxy_port=read("MAYSEE_PROXY_PORT","1080")
 host=read("MAYSEE_PROXY_PUBLIC_HOSTNAME")
-named=bool(read("MAYSEE_CF_TUNNEL_TOKEN"))
+# Auto-discover an existing Cloudflare ingress rule on this phone/server.
+# Only accept a hostname whose service points to this Maysee SOCKS5 listener.
+config_candidates=[
+    Path("cloudflared/config.yml"), Path("cloudflared/config.yaml"),
+    Path("data/cloudflared/config.yml"), Path("data/cloudflared/config.yaml"),
+    Path.home()/".cloudflared"/"config.yml", Path.home()/".cloudflared"/"config.yaml",
+    Path("/etc/cloudflared/config.yml"), Path("/etc/cloudflared/config.yaml")
+]
+discovered_from=""
+if not host:
+    for cfg in config_candidates:
+        try: raw=cfg.read_text(errors="ignore")
+        except OSError: continue
+        import re
+        blocks=re.split(r"(?m)^\\s*-\\s*hostname\\s*:", raw)
+        for block in blocks[1:]:
+            hostname=re.match(r"\\s*([^\\s#]+)", block)
+            service=re.search(r"(?m)^\\s*service\\s*:\\s*['\\"]?tcp://(?:127\\.0\\.0\\.1|localhost):"+re.escape(proxy_port)+r"['\\"]?\\s*(?:#.*)?$", block)
+            if hostname and service:
+                host=hostname.group(1).strip("\\'\\\"")
+                discovered_from=str(cfg)
+                break
+        if host: break
+named=bool(read("MAYSEE_CF_TUNNEL_TOKEN")) or Path.home().joinpath(".cloudflared").exists() and Path.home().joinpath(".cloudflared").is_dir()
 tunnel_alive=alive("data/cloudflared.pid")
 mode=Path("data/cloudflared.mode").read_text().strip() if Path("data/cloudflared.mode").exists() else "unknown"
-print(" HOSTNAME     : "+value(host))
-print(" PORT PUBLIK  : "+(read("MAYSEE_PROXY_PUBLIC_PORT","443") if host else "BELUM ADA HOSTNAME"))
+print(" HOSTNAME     : "+value(host)+(" (otomatis: "+discovered_from+")" if discovered_from else ""))
+print(" PORT PUBLIK  : "+(read("MAYSEE_PROXY_PUBLIC_PORT","443 (default Cloudflare)") if host else "BELUM ADA HOSTNAME"))
 print(" TUNNEL MODE  : "+("NAMED" if named else ("QUICK (HTTP/API SAJA)" if mode=="quick" else "BELUM DIATUR")))
 print(" PROSES CF    : "+("AKTIF" if tunnel_alive else "TIDAK AKTIF"))
 if host and named and tunnel_alive:

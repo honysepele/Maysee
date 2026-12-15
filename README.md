@@ -21,7 +21,7 @@ Server mendengarkan port 9090 secara default. Installer membuat token API acak d
 
 ## Android app
 
-Buka proyek ini dengan Android Studio, atau gunakan workflow GitHub Actions **Build APK**. Kontrak API: [API.md](API.md).
+Buka proyek ini dengan Android Studio, atau gunakan workflow GitHub Actions **Build APK**. APK memakai alamat default `http://127.0.0.1:9090` untuk server Termux yang berjalan di HP yang sama. Dashboard membaca status server tanpa token (hanya-baca); token tetap diperlukan untuk operasi pengelolaan. Untuk server di perangkat lain, atur URL dan token di tab Setting. Kontrak API: [API.md](API.md).
 
 ## Catatan
 

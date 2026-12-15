@@ -50,7 +50,7 @@ for entry in os.listdir("/proc"):
     try:
         cwd = os.path.realpath(f"/proc/{entry}/cwd")
         raw = open(f"/proc/{entry}/cmdline", "rb").read()
-        argv = [part.decode(errors="ignore") for part in raw.split(b"\\0") if part]
+        argv = [part.decode(errors="ignore") for part in raw.split(bytes([0])) if part]
         # Match the actual script argument, not the executable path. The
         # repository path itself contains "Maysee" and must not exclude it.
         is_agent = len(argv) > 1 and (argv[1] == "agent.py" or argv[1].endswith("/agent.py"))

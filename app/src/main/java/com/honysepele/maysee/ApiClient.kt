@@ -18,13 +18,13 @@ import java.util.concurrent.TimeUnit
 data class ApiConnectionConfig(val base: String, val token: String, val header: String)
 
 object ApiClient {
-    @Volatile private var apiBase: String = BuildConfig.API_BASE
+    @Volatile private var apiBase: String = BuildConfig.API_BASE.ifBlank { "http://127.0.0.1:9090" }
     @Volatile private var apiToken: String = BuildConfig.API_TOKEN
     @Volatile private var apiHeader: String = BuildConfig.API_HEADER.ifBlank { "X-Token" }
 
     fun initialize(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences("maysee_connection", Context.MODE_PRIVATE)
-        apiBase = prefs.getString("api_base", null) ?: BuildConfig.API_BASE
+        apiBase = prefs.getString("api_base", null) ?: BuildConfig.API_BASE.ifBlank { "http://127.0.0.1:9090" }
         apiToken = prefs.getString("api_token", null) ?: BuildConfig.API_TOKEN
         apiHeader = prefs.getString("api_header", null) ?: BuildConfig.API_HEADER.ifBlank { "X-Token" }
     }
@@ -35,7 +35,6 @@ object ApiClient {
         val cleanBase = base.trim().trimEnd('/')
         val cleanHeader = header.trim().ifBlank { "X-Token" }
         require(cleanBase.isNotBlank()) { "Alamat API wajib diisi" }
-        require(token.trim().isNotBlank()) { "Token API wajib diisi" }
         require(cleanHeader.matches(Regex("^[A-Za-z0-9-]{1,64}$"))) { "Nama header tidak valid" }
         context.applicationContext.getSharedPreferences("maysee_connection", Context.MODE_PRIVATE)
             .edit()
@@ -102,13 +101,15 @@ object ApiClient {
         }
     }
 
-    private fun request(path: String): Request.Builder {
+    private fun request(path: String, authenticated: Boolean = true): Request.Builder {
         require(apiBase.isNotBlank()) { "API_BASE belum diatur" }
-        val token = cleanToken(apiToken)
-        require(token.isNotBlank()) { "API_TOKEN belum diatur" }
-        return Request.Builder()
-            .url("${normalizeBase(apiBase)}/$path")
-            .header(apiHeader.trim(), token)
+        val builder = Request.Builder().url("${normalizeBase(apiBase)}/$path")
+        if (authenticated) {
+            val token = cleanToken(apiToken)
+            require(token.isNotBlank()) { "Token diperlukan untuk fitur pengelolaan. Isi token server di Setting." }
+            builder.header(apiHeader.trim(), token)
+        }
+        return builder
     }
 
     /** optional = true: 404/501 dianggap fitur belum aktif di server. */
@@ -124,7 +125,7 @@ object ApiClient {
         }
 
     suspend fun status(): ServerStatus = withContext(Dispatchers.IO) {
-        parseStatus(execute(request("api/status").get().build()))
+        parseStatus(execute(request("api/status", authenticated = false).get().build()))
     }
 
     /** Endpoint perintah masih placeholder, sesuaikan dengan API server. */
@@ -155,6 +156,6 @@ object ApiClient {
     }
 
     suspend fun sites(): List<SiteItem> = withContext(Dispatchers.IO) {
-        parseSites(execute(request("api/hosting").get().build(), optional = true))
+        parseSites(execute(request("api/hosting", authenticated = false).get().build(), optional = true))
     }
 }

@@ -4,6 +4,8 @@ cd "$(dirname "$0")"
 mkdir -p data sites
 PID_FILE="data/maysee.pid"
 TUNNEL_PID="data/cloudflared.pid"
+PROXY_PID="data/proxy.pid"
+PROXY_LOG="data/proxy.log"
 API_LOG="data/server.log"
 TUNNEL_LOG="data/cloudflared.log"
 
@@ -62,6 +64,18 @@ if [ "$ready" -ne 1 ]; then
   exit 1
 fi
 printf '%b\n' "${green}[OK] API aktif: http://127.0.0.1:$PORT$reset"
+
+# Start authenticated SOCKS5 TCP proxy for devices on the same LAN/hotspot.
+PROXY_PORT="${MAYSEE_PROXY_PORT:-1080}"
+if alive "$PROXY_PID"; then
+  echo "[i] SOCKS5 proxy sudah berjalan"
+else
+  rm -f "$PROXY_PID"
+  : > "$PROXY_LOG"
+  nohup .venv/bin/python proxy.py >> "$PROXY_LOG" 2>&1 &
+  echo $! > "$PROXY_PID"
+  echo "[+] SOCKS5 TCP proxy dimulai pada port $PROXY_PORT"
+fi
 
 if command -v cloudflared >/dev/null 2>&1; then
   if alive "$TUNNEL_PID"; then

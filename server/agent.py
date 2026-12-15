@@ -332,34 +332,61 @@ def health():
     return jsonify(ok=True, service="maysee-server")
 
 
+def site_for_request():
+    host = request.host.split(":", 1)[0].lower().rstrip(".")
+    for item in read_domains():
+        if item.get("domain", "").lower() == host and str(item.get("target", "")).startswith("site:"):
+            slug = str(item["target"])[5:]
+            candidate = (WEB_ROOT / slug).resolve()
+            if candidate.is_relative_to(WEB_ROOT) and candidate.is_dir():
+                return candidate
+    return WEB_ROOT / "default"
+
+
 @app.get("/")
 def website_home():
-    site_dir = WEB_ROOT / "default"
+    site_dir = site_for_request()
     if not (site_dir / "index.html").is_file():
         return ("<!doctype html><html><head><meta name='viewport' content='width=device-width'>"
                 "<title>Maysee Hosting</title></head><body style='font-family:system-ui;max-width:720px;"
                 "margin:12vh auto;padding:24px;background:#101522;color:#eef'>"
-                "<h1>Maysee Hosting aktif</h1><p>Upload website Anda ke folder "
-                "<code>server/sites/default/</code> lalu muat ulang halaman ini.</p></body></html>")
+                "<h1>Maysee Hosting aktif</h1><p>Upload ZIP website melalui aplikasi Maysee.</p></body></html>")
     return send_from_directory(str(site_dir), "index.html")
 
 
 @app.get("/<path:site_path>")
 def website_files(site_path):
-    site_dir = (WEB_ROOT / "default").resolve()
+    if site_path.startswith("api/") or site_path == "health":
+        abort(404)
+    site_dir = site_for_request().resolve()
     candidate = (site_dir / site_path).resolve()
     if not candidate.is_relative_to(site_dir):
         abort(404)
     if candidate.is_dir():
-        site_path = site_path.rstrip("/") + "/index.html"
-    if not (site_dir / site_path).is_file():
+        candidate = candidate / "index.html"
+    if not candidate.is_file():
         abort(404)
-    return send_from_directory(str(site_dir), site_path)
+    return send_from_directory(str(site_dir), str(candidate.relative_to(site_dir)))
 
 
-if __name__ == "__main__":
-    if not TOKEN:
-        raise SystemExit("ERROR: API_TOKEN belum diatur. Salin .env.example menjadi .env dan isi token.")
-    print(f"Maysee Server API listening on http://{HOST}:{PORT}")
-    # Single-threaded mode keeps memory use predictable on low-RAM Android phones.
-    app.run(host=HOST, port=PORT, threaded=False, use_reloader=False)
+@app.get("/sites/<site_name>/")
+def named_site_home(site_name):
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", site_name):
+        abort(404)
+    site_dir = (WEB_ROOT / site_name).resolve()
+    if not site_dir.is_relative_to(WEB_ROOT) or not (site_dir / "index.html").is_file():
+        abort(404)
+    return send_from_directory(str(site_dir), "index.html")
+
+
+@app.get("/sites/<site_name>/<path:site_path>")
+def named_site_files(site_name, site_path):
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", site_name):
+        abort(404)
+    site_dir = (WEB_ROOT / site_name).resolve()
+    candidate = (site_dir / site_path).resolve()
+    if not candidate.is_relative_to(site_dir) or not candidate.is_file():
+        abort(404)
+    return send_from_directory(str(site_dir), str(candidate.relative_to(site_dir)))
+
+

@@ -7,8 +7,19 @@ API_LOG="data/server.log"
 TUNNEL_LOG="data/cloudflared.log"
 PURPLE=$'\\033[38;5;141m'; CYAN=$'\\033[38;5;81m'; GREEN=$'\\033[38;5;82m'; YELLOW=$'\\033[38;5;220m'; RED=$'\\033[38;5;203m'; DIM=$'\\033[2m'; RESET=$'\\033[0m'
 line() { printf '%b\\n' "${DIM}────────────────────────────────────────────────────${RESET}"; }
-clear_screen() { printf '\\033[3J\\033[2J\\033[H'; }
-banner() { printf '%b\\n' "${CYAN}MAYSEE${RESET}"; }
+# Jangan bersihkan layar atau scrollback Termux: riwayat perintah harus tetap terlihat.
+banner() {
+  printf '%b' "$CYAN"
+  cat <<'ART'
+ __  __   _   __   __ ____  _____ _____
+|  \/  | / \  \ \ / / / ___|| ____| ____|
+| |\/| |/ _ \  \ V /  \___ \|  _| |  _|
+| |  | / ___ \  | |    ___) | |___| |___|
+|_|  |_/_/   \_\ |_|   |____/|_____|_____/
+             MAYSEE SERVER
+ART
+  printf '%b\\n' "$RESET"
+}
 dashboard() {
   python - <<'PY'
 import json, urllib.request

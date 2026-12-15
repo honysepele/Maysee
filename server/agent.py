@@ -135,9 +135,9 @@ def status():
         except OSError:
             pass
     return jsonify({
-        "name": "Maysee Server",
-        "hostname": socket.gethostname(),
-        "user": os.getenv("USER", "server"),
+        "name": os.getenv("MAYSEE_SERVER_NAME", "Hybrid Yaksa Network"),
+        "hostname": os.getenv("MAYSEE_HOSTNAME", socket.gethostname()),
+        "user": os.getenv("MAYSEE_SERVER_USER", "devnsepele"),
         "platform": platform.platform(),
         "os": platform.system(),
         "cpu_percent": cpu,
@@ -153,6 +153,9 @@ def status():
         "services": {"agent": True, "cloudflared": cloudflared_up},
         "net": {"lan_ip": ip, "port": PORT},
         "tunnel_url": tunnel_url,
+        "tunnel_mode": "cloudflare_http",
+        "internet_gateway": False,
+        "tunnel_note": "Cloudflare Quick Tunnel hanya meneruskan layanan web/API; bukan VPN atau gateway internet untuk perangkat klien.",
         "ssh": "enabled" if os.getenv("MAYSEE_SSH", "0") == "1" else "disabled",
         "web_local": f"http://127.0.0.1:{PORT}",
         "uptime_s": int(time.monotonic() - STARTED),

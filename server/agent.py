@@ -335,7 +335,10 @@ def command():
 
 @app.get("/health")
 def health():
-    return jsonify(ok=True, service="maysee-server")
+    # PID lets the launcher prove it is talking to the process it just started,
+    # not an older instance that still owns the port.
+    return jsonify(ok=True, service="maysee-server", pid=os.getpid(),
+                   started_at=int(time.time() - (time.monotonic() - STARTED)))
 
 
 def site_for_request():

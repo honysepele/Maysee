@@ -63,10 +63,12 @@ else
   mkdir -p "$COMMAND_DIR"
 fi
 SERVER_PATH="$(pwd)"
-cat > "$COMMAND_DIR/maysee" <<EOF
-#!/usr/bin/env bash
-exec bash "$SERVER_PATH/maysee" "$@"
-EOF
+# printf dengan tanda kutip tunggal: "$@" ditulis apa adanya ke file launcher,
+# sehingga argumen seperti "status" dan "logs" diteruskan ke script maysee.
+{
+  printf '%s\n' '#!/usr/bin/env bash'
+  printf 'exec bash "%s/maysee" "$@"\n' "$SERVER_PATH"
+} > "$COMMAND_DIR/maysee"
 chmod 755 "$COMMAND_DIR/maysee"
 echo "[OK] Perintah global terpasang: $COMMAND_DIR/maysee"
 

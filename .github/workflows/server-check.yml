@@ -26,6 +26,40 @@ jobs:
         run: python -m pip install -r server/requirements.txt
       - name: Compile Python
         run: python -m py_compile server/agent.py
+      - name: Verify API starts as a real background process
+        working-directory: server
+        run: |
+          python - <<'PY'
+          import json, os, subprocess, sys, tempfile, time, urllib.request
+          with tempfile.TemporaryDirectory() as tmp:
+              env = os.environ.copy()
+              env["MAYSEE_PORT"] = "19091"
+              env["MAYSEE_DATA_DIR"] = tmp
+              env["MAYSEE_WEB_ROOT"] = os.path.join(tmp, "sites")
+              os.makedirs(env["MAYSEE_WEB_ROOT"], exist_ok=True)
+              with open(os.path.join(tmp, "agent.log"), "w") as log:
+                  proc = subprocess.Popen([sys.executable, "agent.py"], env=env, stdout=log, stderr=log)
+                  try:
+                      deadline = time.time() + 12
+                      payload = None
+                      while time.time() < deadline and proc.poll() is None:
+                          try:
+                              with urllib.request.urlopen("http://127.0.0.1:19091/health", timeout=1) as response:
+                                  payload = json.load(response)
+                              break
+                          except Exception:
+                              time.sleep(0.25)
+                      assert proc.poll() is None, "agent.py exited before opening its API port"
+                      assert payload and payload.get("pid") == proc.pid, f"health PID mismatch: {payload}"
+                      print("Background API startup verified:", payload)
+                  finally:
+                      proc.terminate()
+                      try:
+                          proc.wait(timeout=5)
+                      except subprocess.TimeoutExpired:
+                          proc.kill()
+                          proc.wait()
+          PY
       - name: Smoke test API and static hosting
         working-directory: server
         env:

@@ -10,7 +10,7 @@ Setelah clone repo dan install pertama kali:
 cd Maysee/server
 chmod +x *.sh
 ./install.sh
-./run-all.sh
+maysee server
 ```
 
 `install.sh` memasang perintah global `maysee`. Setelah instalasi pertama, cukup ketik `maysee server`. Perintah ini menyalakan API dan website, mencoba menjalankan Cloudflare Quick Tunnel jika `cloudflared` sudah tersedia, menampilkan ringkasan status, lalu membuka log API dan tunnel secara live. Tekan Ctrl+C untuk keluar dari tampilan log; server tetap berjalan di latar belakang. API dan website statis default sama-sama diakses melalui URL tunnel tersebut.

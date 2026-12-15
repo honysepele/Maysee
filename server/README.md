@@ -1,89 +1,106 @@
 # Maysee Server
 
-Server terpisah dari aplikasi Android. Folder ini dapat dijalankan di **Termux (HP Android)** atau **VPS Linux (Ubuntu/Debian)**. Android app tetap berada di folder \`app/\` dan hanya menjadi panel pengelola.
+Server berjalan **terpisah dari aplikasi Android**. Folder ini dapat dipasang pada Termux (HP Android) atau VPS Ubuntu/Debian. Aplikasi Android di `app/` berfungsi sebagai panel pemantau/pengelola koneksi API; server tetap berjalan mandiri pada perangkat hosting.
 
-## Fitur saat ini
+## Fitur
 
-- REST API di port \`9090\`, header token default \`X-Token\`.
-- \`GET /api/status\`: CPU, RAM, disk, uptime, jaringan, dan status API.
-- \`GET/POST/DELETE /api/domains\`: menyimpan daftar domain dan target sebagai konfigurasi.
-- \`GET /api/hosting\`: mendeteksi folder situs di \`sites/\`.
-- Health check \`/health\`.
-- Terminal launcher dengan banner ASCII.
-- Data runtime dan token tidak disimpan ke Git.
+- REST API terautentikasi pada port `9090` (header default `X-Token`).
+- Status CPU, RAM, disk, uptime, hostname, dan alamat LAN.
+- Penyimpanan konfigurasi domain pada `data/domains.json`.
+- Daftar folder website pada `sites/`.
+- Panel terminal ASCII: start/stop/restart, status, log, tunnel, dan update source.
+- VPS: layanan systemd otomatis aktif saat boot.
+- Tidak menyediakan eksekusi shell bebas melalui API.
 
-> Domain yang ditambahkan saat ini baru disimpan sebagai konfigurasi. Belum otomatis mengubah DNS, membuat sertifikat SSL, atau memasang reverse proxy. Untuk hosting publik, siapkan domain dan reverse proxy (misalnya Caddy/Nginx) secara terpisah. VPS juga harus disewa dan disiapkan oleh pemilik akun; repo ini tidak membeli atau membuat VPS otomatis.
+> **Batas hosting saat ini:** endpoint domain menyimpan konfigurasi saja; belum mengubah DNS, membuat SSL, atau memasang reverse proxy. Endpoint hosting hanya mendeteksi folder situs. Untuk melayani website publik, pasang Caddy/Nginx dan konfigurasi domain/DNS secara terpisah. Repo ini tidak membeli VPS, domain, atau layanan hosting.
 
-## Instalasi Termux
+## 1. Termux (HP Android)
 
-Buka Termux, lalu jalankan:
+Jalankan perintah berikut di Termux:
 
-\`\`\`bash
+```bash
 pkg update -y
 pkg install -y git
 git clone https://github.com/honysepele/Maysee.git
 cd Maysee/server
-chmod +x install.sh start.sh panel.sh
+chmod +x install.sh start.sh panel.sh update.sh
 ./install.sh
 ./panel.sh
-\`\`\`
+```
 
-Biarkan Termux berjalan. Untuk penggunaan stabil, nonaktifkan battery optimization Termux dan gunakan wakelock bila perlu. HP harus tetap menyala dan terhubung internet.
+Di menu panel, pilih **1** untuk menjalankan API dan **6** untuk memulai Cloudflare Quick Tunnel (jika `cloudflared` sudah terpasang). URL tunnel ditampilkan pada log. Masukkan URL HTTPS `trycloudflare.com` ke pengaturan koneksi aplikasi Maysee.
 
-## Instalasi VPS Ubuntu/Debian
+Agar server HP tetap berjalan, jangan paksa berhenti Termux, izinkan aktivitas latar belakang, nonaktifkan optimasi baterai Termux, dan jaga HP tetap menyala serta tersambung internet. HP bukan pengganti VPS dengan uptime tinggi.
 
-\`\`\`bash
+## 2. VPS Ubuntu/Debian
+
+Sewa VPS dari penyedia pilihan Anda, lalu SSH ke VPS dan jalankan:
+
+```bash
 sudo apt update
 sudo apt install -y git
 git clone https://github.com/honysepele/Maysee.git
 cd Maysee/server
-chmod +x install.sh start.sh
+chmod +x install.sh update.sh
 ./install.sh
-./start.sh
-\`\`\`
+sudo systemctl start maysee
+sudo systemctl status maysee
+```
 
-Untuk produksi, jalankan di belakang HTTPS reverse proxy dan atur firewall agar port API tidak terbuka ke publik tanpa TLS. Jangan expose port 9090 langsung ke internet tanpa perlindungan.
+Layanan `maysee` diaktifkan otomatis saat boot. Perintah pengelolaan:
 
-## Panel terminal ASCII
+```bash
+sudo systemctl start maysee
+sudo systemctl stop maysee
+sudo systemctl restart maysee
+sudo journalctl -u maysee -f
+```
 
-Jalankan `./panel.sh` untuk membuka menu terminal bergaya dashboard. Menu menyediakan start, stop, restart, status, log, update dependensi, dan Cloudflare Quick Tunnel (jika `cloudflared` sudah terpasang).
+Jangan buka port 9090 ke publik tanpa HTTPS dan firewall yang sesuai. Untuk produksi, gunakan reverse proxy HTTPS (Caddy/Nginx) atau Cloudflare Tunnel.
 
-## Konfigurasi
+## 3. Update dari GitHub
 
-Installer membuat \`.env\` dan token acak otomatis. Lihat nilainya dengan:
+Dari folder `server/` jalankan:
 
-\`\`\`bash
-grep -E '^(MAYSEE_PORT|API_HEADER|API_TOKEN)=' .env
-\`\`\`
+```bash
+./update.sh
+```
 
-Jangan kirim token ke chat, jangan commit \`.env\`, dan jangan masukkan token server permanen ke APK publik. Simpan token di pengaturan perangkat dan gunakan HTTPS saat diakses dari luar jaringan lokal.
+Script mengambil perubahan terbaru dari branch saat ini dan memperbarui dependensi Python. Pada VPS, restart layanan setelah update:
 
-## Tes API lokal
+```bash
+sudo systemctl restart maysee
+```
 
-\`\`\`bash
-curl http://127.0.0.1:9090/health
-\`\`\`
+## 4. Cloudflare Quick Tunnel (opsional)
 
-Tes endpoint terproteksi:
+Pasang `cloudflared` dari dokumentasi resmi Cloudflare, lalu pilih menu 6 pada `./panel.sh`. Tunnel diarahkan ke API lokal port 9090. Quick Tunnel memberikan URL acak dan URL dapat berubah setelah tunnel dimulai ulang.
 
-\`\`\`bash
-curl -H "X-Token: TOKEN_ANDA" http://127.0.0.1:9090/api/status
-\`\`\`
+Jika perlu menjalankan manual:
 
-## Cloudflare Tunnel (opsional)
-
-Install \`cloudflared\` dari sumber resmi Cloudflare pada perangkat/server, lalu jalankan:
-
-\`\`\`bash
+```bash
 cloudflared tunnel --url http://127.0.0.1:9090
-\`\`\`
+```
 
-Masukkan URL HTTPS \`trycloudflare.com\` yang diberikan ke konfigurasi koneksi Maysee. URL quick tunnel dapat berubah setiap kali proses dimulai ulang. Simpan URL dan token secara privat.
+Pastikan API berjalan terlebih dahulu. Jangan pernah memasukkan token ke URL publik.
 
-## Batas keamanan
+## 5. Konfigurasi dan keamanan
 
-- API mewajibkan token pada semua rute \`/api/*\`.
-- Tidak ada endpoint untuk menjalankan perintah shell bebas dari aplikasi.
-- Endpoint \`/api/command\` hanya menerima \`status\` atau \`refresh\`; perintah lain ditolak.
-- Domain belum otomatis diprovisikan ke DNS, Caddy, Nginx, atau Cloudflare.
-- Gunakan token kuat, HTTPS, firewall, dan backup folder \`data/\`.
+Installer membuat `.env` dengan token acak panjang. Lihat/edit secara lokal:
+
+```bash
+nano .env
+```
+
+- Jangan commit `.env`, token, log, atau data runtime.
+- Jangan tanam token permanen di APK publik; token dalam APK dapat diekstrak.
+- Gunakan HTTPS untuk koneksi dari luar jaringan lokal.
+- CORS bukan autentikasi. API menggunakan header token untuk rute `/api/*`.
+- Ganti token jika pernah terlihat di screenshot, chat, atau log yang dibagikan.
+
+## 6. Tes
+
+```bash
+curl http://127.0.0.1:9090/health
+curl -H "X-Token: TOKEN_ANDA" http://127.0.0.1:9090/api/status
+```
